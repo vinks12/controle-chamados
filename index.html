@@ -227,7 +227,7 @@ body.an #dNota{pointer-events:none;background:#f1f3f4}
      <label>Perfil<select id="usPerfil"><option value="analista">Analista</option><option value="admin">Administrador</option></select></label>
      <button onclick="usAdd()">Criar usuário</button>
     </div>
-    <div style="font-size:11px;color:var(--mut);margin-top:6px"><b>Administrador:</b> acesso e alteração em tudo. <b>Analista:</b> vê tudo, mas só altera a aba Áreas (não importa planilhas, não restaura backup, não mexe em anotações/acompanhamento nem em usuários). <b>Pendente:</b> quem criou conta sozinho e ainda não foi liberado. <b>Bloqueado:</b> sem acesso. A regra vale no servidor, não só na tela.</div>
+    <div style="font-size:11px;color:var(--mut);margin-top:6px"><b>Administrador:</b> acesso e alteração em tudo. <b>Analista:</b> vê tudo, mas só altera a aba Áreas e as anotações dos chamados (não importa planilhas, não restaura backup, não mexe em acompanhamento nem em usuários). <b>Pendente:</b> quem criou conta sozinho e ainda não foi liberado. <b>Bloqueado:</b> sem acesso. A regra vale no servidor, não só na tela.</div>
    </div>
    <div class="panel"><h3>Usuários</h3><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th></th></tr></thead><tbody id="usBody"></tbody></table></div>
   </div>
@@ -546,11 +546,14 @@ function openDetail(id){
   <div class="k">Visto pela 1ª vez</div><div class="v">${fd(t.primeiraVez)}</div>
   <div class="k">Última planilha</div><div class="v">${fd(t.ultimaVez)}${t.ativo?"":" (saiu da planilha)"}</div></div>
   <h4>Minhas anotações</h4><textarea id="dNota">${esc(t.nota||"")}</textarea>
-  <div style="margin-top:6px"><button class="adm" onclick="saveNota('${esc(t.ticket)}')">Salvar anotação</button></div>
+  <div style="margin-top:6px"><button onclick="saveNota('${esc(t.ticket)}')">Salvar anotação</button></div>
   <h4>Histórico de mudanças</h4><div class="hist">${hist}</div>`;
  if(!$("dlg").open)$("dlg").showModal();
 }
-async function saveNota(id){if(!needAdm())return;const t=T.find(x=>x.ticket===id);t.nota=$("dNota").value;await putMany("tickets",[t]);toast("Anotação salva.")}
+async function saveNota(id){const t=T.find(x=>x.ticket===id);if(!t)return;const v=$("dNota").value;
+ if(isAdm()){t.nota=v;await putMany("tickets",[t]);return toast("Anotação salva.")}
+ const r=await sb.rpc("salvar_nota",{p_ticket:id,p_nota:v});if(r.error)return toast("Não consegui salvar a anotação: "+errMsg(r.error),6000);
+ t.nota=v;await idbPut("tickets",[t]);toast("Anotação salva.")}
 async function toggleStar(t){if(!needAdm())return;t.estrela=!t.estrela;await putMany("tickets",[t]);renderCards(Date.now());renderWatch();render()}
 
 // ---------- Export / backup ----------
@@ -826,7 +829,7 @@ $("login").addEventListener("keydown",e=>{if(e.key==="Enter")$("lgBtn").click()}
 async function trocarSenha(){if(!ME)return;const n=prompt("Nova senha (mínimo 6 caracteres):");if(!n||n.length<6)return toast("Senha não alterada.");const r=await sb.auth.updateUser({password:n});toast(r.error?errMsg(r.error):"Senha alterada.")}
 async function loadUsers(){if(!isAdm())return;const r=await sb.from("profiles").select("*").order("criado");if(r.error)return toast("Não consegui listar usuários: "+errMsg(r.error));USERS=r.data;renderUsers()}
 function renderUsers(){if(!isAdm())return;
- $("usBody").innerHTML=USERS.map(u=>{const eu=u.id===ME.id;return `<tr><td>${esc(u.nome)}${eu?" (você)":""}</td><td>${esc(u.email)}</td><td><select ${eu?"disabled":""} onchange="usPerfil('${u.id}',this.value)">${Object.entries(PERFIL).map(([k,v])=>`<option value="${k}"${u.perfil===k?" selected":""}>${v}</option>`).join("")}</select></td><td>${eu?"":`<button class="sec" onclick="usSenha('${u.id}')">Enviar link de nova senha</button>`}</td></tr>`}).join("")}
+ $("usBody").innerHTML=USERS.map(u=>{const eu=u.id===ME.id;return `<tr><td>${esc(u.nome)}${eu?" (você)":""}</td><td>${esc(u.email)}</td><td><select ${eu?"disabled":""} onchange="usPerfil('${u.id}',this.value)">${Object.entries(PERFIL).map(([k,v])=>`<option value="${k}"${u.perfil===k?" selected":""}>${v}</option>`).join("")}</select></td><td>${eu?"":`<button class="sec" onclick="usSenha('${u.id}')">Enviar link de nova senha</button> <button class="sec" onclick="usDel('${u.id}')">Excluir</button>`}</td></tr>`}).join("")}
 async function usAdd(){if(!needAdm())return;const nome=$("usNome").value.trim(),email=$("usUser").value.trim().toLowerCase(),pw=$("usPass").value,perfil=$("usPerfil").value;
  if(!nome||!email||pw.length<6)return toast("Preencha nome, e-mail e senha provisória (mínimo 6 caracteres).");
  // cliente temporário: não troca a sessão do administrador
@@ -838,6 +841,8 @@ async function usAdd(){if(!needAdm())return;const nome=$("usNome").value.trim(),
 async function usPerfil(id,p){if(!needAdm())return;const u=USERS.find(x=>x.id===id);if(!u||u.id===ME.id)return renderUsers();
  const r=await sb.from("profiles").update({perfil:p}).eq("id",id).select();if(r.error||!r.data.length){toast("Não consegui alterar o perfil.");return loadUsers()}
  u.perfil=p;renderUsers();toast("Perfil alterado.")}
+async function usDel(id){if(!needAdm())return;const u=USERS.find(x=>x.id===id);if(!u||u.id===ME.id)return;if(!confirm(`Excluir o usuário ${u.nome} (${u.email})? Ele perde o acesso na hora. Os chamados e anotações não são apagados.`))return;
+ const r=await sb.rpc("excluir_usuario",{p_id:id});if(r.error)return toast("Não consegui excluir: "+errMsg(r.error),6000);USERS=USERS.filter(x=>x.id!==id);renderUsers();toast("Usuário excluído.")}
 async function usSenha(id){if(!needAdm())return;const u=USERS.find(x=>x.id===id);if(!u)return;if(!confirm(`Enviar para ${u.email} um e-mail com link para criar nova senha?`))return;
  const r=await sb.auth.resetPasswordForEmail(u.email,{redirectTo:location.href.split("#")[0]});toast(r.error?errMsg(r.error):"Link enviado por e-mail.",6000)}
 // atualização automática: ao voltar para a aba, se passaram mais de 3 minutos
