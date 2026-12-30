@@ -115,7 +115,7 @@ body.an #dNota{pointer-events:none;background:#f1f3f4}
     <label class="red">Região<select id="fReg"></select></label>
     <label class="red">Grupo de Atribuição<select id="fGrp"></select></label>
     <label class="red">Município<input id="fMun" list="lMun" placeholder="todos"></label>
-    <datalist id="lMun"></datalist>
+    <datalist id="lMun"></datalist><label>Atribuído a<input id="fAtr" list="lAtr" placeholder="todos" style="min-width:150px"></label><datalist id="lAtr"></datalist>
     <label>Situação do prazo<select id="fSit"></select></label>
     <label>Status<select id="fSta"></select></label>
     <label>Motivo da pendência<select id="fPen"></select></label>
@@ -424,7 +424,7 @@ async function load(){
  T=await getAll("tickets");IMPORTS=await getAll("imports");REGIOES=(await metaGet("regioes"))||{};AREAS=(await metaGet("areas"))||[];
  opts($("fReg"),uniq(t=>t.regiao));opts($("fGrp"),uniq(t=>t.grupo));opts($("fSta"),uniq(t=>t.status));
  opts($("fPen"),uniq(t=>t.motivoPend));opts($("fCat"),uniq(t=>t.categoria));opts($("fAna"),uniq(t=>info(t).analista));
- $("lMun").innerHTML=uniq(t=>t.municipio).map(v=>`<option value="${esc(v)}">`).join("");
+ $("lMun").innerHTML=uniq(t=>t.municipio).map(v=>`<option value="${esc(v)}">`).join("");$("lAtr").innerHTML=uniq(t=>t.atribuido).map(v=>`<option value="${esc(v)}">`).join("");
  const so=$("fSit");if(!so.options.length){so.innerHTML=`<option value="">todas</option><option value="aberto">Em aberto (todos)</option><option value="finalizado">Finalizados (todos)</option>`+Object.entries(SIT).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("");so.value="aberto"}
  const last=IMPORTS[IMPORTS.length-1];
  $("hdrInfo").textContent=last?`Última planilha: ${last.arquivo} · importada ${fd(last.data)}`:"Sem dados";
@@ -433,7 +433,7 @@ async function load(){
 }
 
 function apply(){
- const now=Date.now(),q=norm($("fq").value),reg=$("fReg").value,grp=$("fGrp").value,mun=norm($("fMun").value),
+ const now=Date.now(),q=norm($("fq").value),reg=$("fReg").value,grp=$("fGrp").value,mun=norm($("fMun").value),atr=norm($("fAtr").value),
   st=$("fSit").value||cardSit,sta=$("fSta").value,pen=$("fPen").value,cat=$("fCat").value,ana=$("fAna").value,atv=$("fAtv").value,
   abD=$("fAbD").value?new Date($("fAbD").value+"T00:00").getTime():null,abA=$("fAbA").value?new Date($("fAbA").value+"T23:59:59").getTime():null;
  T.forEach(t=>t._s=sit(t,now));
@@ -443,7 +443,7 @@ function apply(){
   if(useL){if(!LST.has(norm(t.ticket)))return false}
   const st=useL?"":st0,atv=useL?"todos":atv0;
   if(atv==="ativos"&&!t.ativo)return false;if(atv==="sairam"&&t.ativo)return false;if(atv==="estrela"&&!t.estrela)return false;
-  if(reg&&t.regiao!==reg)return false;if(grp&&t.grupo!==grp)return false;if(mun&&!norm(t.municipio).includes(mun))return false;
+  if(reg&&t.regiao!==reg)return false;if(grp&&t.grupo!==grp)return false;if(mun&&!norm(t.municipio).includes(mun))return false;if(atr&&!norm(t.atribuido).includes(atr))return false;
   if(sta&&t.status!==sta)return false;if(pen&&t.motivoPend!==pen)return false;if(cat&&t.categoria!==cat)return false;
   if(ana&&info(t).analista!==ana)return false;
   if(st==="aberto"){if(DONE.has(t._s))return false}else if(st==="finalizado"){if(!DONE.has(t._s)||t._s==="saiu")return false}else if(st&&t._s!==st)return false;
@@ -580,7 +580,7 @@ function showImports(){
   IMPORTS.slice().reverse().map(i=>`<tr><td>${fd(i.data)}</td><td>${esc(i.arquivo)}</td><td>${esc(i.tipo||"Em aberto")}</td><td>${i.total}</td><td>${i.novos}</td><td>${i.alterados}</td><td>${i.sairam}</td></tr>`).join("")+"</table>":"Nenhuma importação ainda.";
  $("dlg").showModal();$("dlg").addEventListener("close",()=>$("dStar").style.display="",{once:true});
 }
-function clearFilters(){$("fLista").value="";["fq","fMun","fAbD","fAbA"].forEach(i=>$(i).value="");["fReg","fGrp","fSit","fSta","fPen","fCat","fAna"].forEach(i=>$(i).value="");$("fAtv").value="ativos";$("fSit").value="aberto";cardSit="";apply()}
+function clearFilters(){$("fLista").value="";["fq","fMun","fAtr","fAbD","fAbA"].forEach(i=>$(i).value="");["fReg","fGrp","fSit","fSta","fPen","fCat","fAna"].forEach(i=>$(i).value="");$("fAtv").value="ativos";$("fSit").value="aberto";cardSit="";apply()}
 let toastT;function toast(m,ms=4000){let e=document.querySelector(".toast");if(!e){e=document.createElement("div");e.className="toast";document.body.appendChild(e)}e.textContent=m;e.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>e.style.display="none",ms)}
 
 // ---------- Events ----------
@@ -588,7 +588,7 @@ $("fileIn").onchange=e=>{importMany([...e.target.files]);e.target.value=""};
 $("bkIn").onchange=e=>{const f=e.target.files[0];if(f)restore(f);e.target.value=""};
 ["fReg","fGrp","fSta","fPen","fCat","fAna","fAtv","fAbD","fAbA"].forEach(i=>$(i).onchange=apply);
 $("fSit").onchange=()=>{cardSit="";apply()};
-let qT;["fq","fMun"].forEach(i=>$(i).oninput=()=>{clearTimeout(qT);qT=setTimeout(apply,250)});
+let qT;["fq","fMun","fAtr"].forEach(i=>$(i).oninput=()=>{clearTimeout(qT);qT=setTimeout(apply,250)});
 $("cards").onclick=e=>{const c=e.target.closest(".card");if(!c)return;const k=c.dataset.c;
  if(k==="_est"){$("fAtv").value=$("fAtv").value==="estrela"?"ativos":"estrela";cardSit="";$("fSit").value=""}
  else if(k==="_sai"){$("fAtv").value=$("fAtv").value==="sairam"?"ativos":"sairam";cardSit="";$("fSit").value=""}
