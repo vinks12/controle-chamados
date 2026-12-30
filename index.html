@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Controle de Chamados</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="xlsx.full.min.js"></script>
+<script src="supabase.js"></script>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--txt:#1d2733;--mut:#6b7785;--red:#d93025;--org:#e8710a;--yel:#c99a00;--grn:#188038;--blu:#1a73e8;--gry:#80868b;--bd:#dde2e8}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 "Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--txt)}
+header{background:#12355b;color:#fff;padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0 auto 0 0}
+header .info{font-size:12px;opacity:.85}
+button,.btn{background:var(--blu);color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;font:inherit}
+button.sec{background:#e8eef6;color:#12355b}
+button:hover{filter:brightness(1.08)}
+main{padding:14px 18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.card{background:var(--card);border-radius:10px;padding:10px 14px;border-left:5px solid var(--gry);cursor:pointer;box-shadow:0 1px 2px #0001}
+.card.on{outline:2px solid var(--blu)}
+.card .n{font-size:26px;font-weight:700}
+.card .l{color:var(--mut);font-size:12px}
+.sep{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--mut);margin-top:4px;border-top:1px solid var(--bd);padding-top:6px}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:12px}
+.panel{background:var(--card);border-radius:10px;padding:12px 14px;box-shadow:0 1px 2px #0001}
+.panel h3{margin:0 0 8px;font-size:14px}
+.bar{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:12px;cursor:pointer}
+.bar .lb{width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bar .tr{flex:1;height:14px;background:#eef1f5;border-radius:4px;display:flex;overflow:hidden}
+.bar .tr span{height:100%}
+.bar .v{width:90px;text-align:right;color:var(--mut)}
+.filters{background:var(--card);border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:10px;box-shadow:0 1px 2px #0001}
+.filters label{display:flex;flex-direction:column;font-size:11px;color:var(--mut);gap:2px}
+.filters input,.filters select{padding:6px;border:1px solid var(--bd);border-radius:6px;font:inherit;min-width:120px;max-width:230px}
+.filters .red{color:var(--red);font-weight:600}
+.tablebox{background:var(--card);border-radius:10px;box-shadow:0 1px 2px #0001;overflow:auto;max-height:70vh}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:0;background:#12355b;color:#fff;text-align:left;padding:7px 8px;white-space:nowrap;cursor:pointer;z-index:1}
+th.red{background:#b3261e}
+td{padding:6px 8px;border-bottom:1px solid #eef1f5;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+tr:hover td{background:#f5f9ff;cursor:pointer}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;color:#fff;font-size:11px;font-weight:600}
+.timer{font-family:Consolas,monospace;font-weight:600}
+.t-venc{color:var(--red)} .t-hoje{color:var(--org)} .t-48{color:var(--yel)} .t-ok{color:var(--grn)}
+.star{color:#f4b400;font-size:16px}
+.pager{display:flex;gap:8px;align-items:center;padding:8px 2px;color:var(--mut)}
+#watch{display:flex;gap:10px;flex-wrap:wrap}
+.wcard{background:#0f2742;color:#fff;border-radius:10px;padding:10px 14px;min-width:230px;cursor:pointer}
+.wcard .big{font-family:Consolas,monospace;font-size:24px;font-weight:700}
+.wcard .s{font-size:12px;opacity:.85}
+dialog{border:0;border-radius:12px;max-width:900px;width:92vw;padding:0;box-shadow:0 10px 40px #0005}
+dialog .hd{background:#12355b;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px}
+dialog .bd{padding:14px 16px;max-height:70vh;overflow:auto}
+.grid2{display:grid;grid-template-columns:190px 1fr;gap:4px 12px;font-size:13px}
+.grid2 .k{color:var(--mut)} .grid2 .k.red{color:var(--red);font-weight:600}
+.grid2 .v{white-space:pre-wrap;word-break:break-word}
+textarea{width:100%;min-height:70px;font:inherit;padding:6px;border:1px solid var(--bd);border-radius:6px}
+.hist{font-size:12px;color:var(--mut)}
+.empty{padding:50px;text-align:center;color:var(--mut)}
+#drop{border:2px dashed #9fb3c8;border-radius:12px;padding:30px;text-align:center;color:var(--mut);background:#fff;margin-bottom:12px}
+#drop.over{background:#e8f0fe}
+.toast{position:fixed;bottom:18px;right:18px;background:#202124;color:#fff;padding:12px 16px;border-radius:8px;max-width:420px;box-shadow:0 4px 14px #0004;z-index:9;white-space:pre-line}
+.tabs{display:flex;gap:4px;margin:4px 0 10px}.tabs button{background:var(--card);color:var(--mut);border:1px solid var(--bd);border-radius:8px 8px 0 0;padding:8px 18px;font-weight:600}.tabs button.on{background:#1a73e8;color:#fff;border-color:#1a73e8}
+.pie{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.pie svg{width:190px;height:190px;flex:none}.pie path{cursor:pointer;stroke:#fff;stroke-width:1}.pie path:hover{opacity:.8}
+.pie .lg{flex:1;min-width:170px;font-size:12px}.pie .it{display:flex;align-items:center;gap:6px;margin:3px 0;cursor:pointer}.pie .it:hover{text-decoration:underline}.pie .sw{width:11px;height:11px;border-radius:3px;flex:none}.pie .nm{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.pie .nu{color:var(--mut);white-space:nowrap}
+#tabGraficos .panels{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+body.an .adm,body.an #dStar{display:none!important}
+body.an #dNota{pointer-events:none;background:#f1f3f4}
+#login{position:fixed;inset:0;background:#f1f3f4;z-index:50;display:flex;align-items:center;justify-content:center}
+#login .box{width:340px;max-width:92vw;background:#fff;border:1px solid var(--bd);border-radius:12px;padding:22px;box-shadow:0 4px 18px #0002}
+#login label,.usf label{display:block;margin:8px 0;font-size:12px;color:var(--mut)}#login input,.usf input,.usf select{display:block;width:100%;box-sizing:border-box;margin-top:3px}
+#meBox{display:none;align-items:center;gap:6px}
+</style>
+</head>
+<body>
+<div id="login"><div class="box">
+ <h2 id="lgT" style="margin:0 0 4px">Controle de Chamados</h2><div id="lgSub" style="color:var(--mut);font-size:12px">Entre com seu usuário e senha.</div>
+ <div id="lgNomeW" style="display:none"><label>Seu nome<input id="lgNome"></label></div>
+ <label>E-mail<input id="lgUser" type="email" autocomplete="username"></label>
+ <label id="lgPassW">Senha<input id="lgPass" type="password" autocomplete="current-password"></label>
+ <div id="lgP2W" style="display:none"><label>Repita a senha<input id="lgPass2" type="password"></label></div>
+ <div id="lgErr" style="color:#c5221f;min-height:18px;font-size:12px"></div>
+ <button id="lgBtn" style="width:100%">Entrar</button>
+ <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:12px"><a href="#" id="lgAlt">Criar conta</a><a href="#" id="lgForgot">Esqueci a senha</a></div>
+ <div id="lgSair" style="display:none;margin-top:10px"><button class="sec" style="width:100%" onclick="sair()">Sair</button></div>
+</div></div>
+<header>
+  <h1>Controle de Chamados</h1>
+  <span class="info" id="hdrInfo">Sem dados</span>
+  <span class="info timer" id="clock"></span>
+  <span id="meBox"><span class="info" id="meInfo"></span><button class="sec" onclick="syncNow()">Sincronizar</button><button class="sec" onclick="trocarSenha()">Trocar senha</button><button class="sec" onclick="sair()">Sair</button></span>
+  <button class="adm" onclick="document.getElementById('fileIn').click()">Importar planilhas da semana</button>
+  <button class="sec" onclick="showImports()">Histórico de importações</button>
+  <button class="sec" onclick="exportView()">Exportar filtro (Excel)</button>
+  <button class="sec" onclick="backup()">Backup</button>
+  <button class="sec adm" onclick="document.getElementById('bkIn').click()">Restaurar</button>
+  <input type="file" id="fileIn" accept=".xlsx,.xls,.xlsm" multiple hidden>
+  <input type="file" id="bkIn" accept=".json" hidden>
+</header>
+<main>
+  <div id="drop" class="adm">Arraste as planilhas da semana (.xlsx) aqui — EM ABERTO, ENCERRADOS e CANCELADOS E REJEITADOS, uma ou várias de uma vez — ou use <b>Importar planilhas da semana</b>. O programa reconhece sozinho qual é qual.<br>
+  Os chamados são juntados pelo número do Ticket: os novos entram, os que mudaram ficam com histórico, e os que sumiram da planilha são marcados como "Saiu da planilha".</div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="panel" id="watchPanel" style="margin-bottom:12px;display:none">
+    <h3>⭐ Acompanhando (cronômetro até o vencimento)</h3>
+    <div id="watch"></div>
+  </div>
+
+  <div class="filters">
+    <label>Buscar<input id="fq" placeholder="ticket, local, texto..." style="min-width:200px"></label>
+    <label class="red">Região<select id="fReg"></select></label>
+    <label class="red">Grupo de Atribuição<select id="fGrp"></select></label>
+    <label class="red">Município<input id="fMun" list="lMun" placeholder="todos"></label>
+    <datalist id="lMun"></datalist>
+    <label>Situação do prazo<select id="fSit"></select></label>
+    <label>Status<select id="fSta"></select></label>
+    <label>Motivo da pendência<select id="fPen"></select></label>
+    <label>Categoria<select id="fCat"></select></label>
+    <label>Analista<select id="fAna"></select></label>
+    <label class="red">Abertura de<input type="date" id="fAbD"></label>
+    <label class="red">até<input type="date" id="fAbA"></label>
+    <label>Mostrar<select id="fAtv"><option value="ativos">Na planilha atual</option><option value="sairam">Saíram da planilha</option><option value="todos">Todos</option><option value="estrela">Só os que acompanho</option></select></label>
+    <label>Copiar coluna<select id="fCopiar"></select></label>
+    <button class="sec" onclick="copiarColuna()" title="Copia todos os valores da coluna escolhida, das linhas que estão filtradas">📄 Copiar</button>
+    <button class="sec" id="bLista" onclick="$('listaBox').style.display=$('listaBox').style.display==='none'?'block':'none'">📋 Lista de tickets</button>
+    <button class="sec" onclick="clearFilters()">Limpar filtros</button>
+  </div>
+  <div id="listaBox" style="display:none;background:var(--card);border-radius:10px;padding:10px 14px;margin-bottom:10px;box-shadow:0 1px 2px #0001">
+    <label style="font-size:12px;color:var(--mut)">Cole a lista de tickets (um por linha, ou separados por vírgula, espaço ou ponto e vírgula; pode colar direto de uma coluna do Excel)</label>
+    <textarea id="fLista" rows="5" style="width:100%;box-sizing:border-box;margin-top:4px;border:1px solid var(--bd);border-radius:6px;padding:6px;font:inherit"></textarea>
+    <div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button onclick="apply()">Pesquisar lista</button>
+      <button class="sec" onclick="$('fLista').value='';apply()">Limpar lista</button>
+      <span id="listaInfo" style="font-size:12px"></span>
+    </div>
+    <div style="font-size:11px;color:var(--mut);margin-top:4px">Com a lista preenchida, a pesquisa mostra esses tickets em qualquer situação (abertos, encerrados, cancelados, que saíram da planilha). Os outros filtros continuam valendo.</div>
+  </div>
+
+  <div class="tabs"><button id="tabBtnLista" class="on" onclick="showTab('lista')">Chamados</button><button id="tabBtnPainel" onclick="showTab('graficos')">Gráficos de vencidos</button><button id="tabBtnHoje" onclick="showTab('hoje')">Vencem hoje e amanhã</button><button id="tabBtnSem" onclick="showTab('sem')">Semanas e relatório</button><button id="tabBtnAreas" onclick="showTab('areas')">Áreas</button><button id="tabBtnUsers" class="adm" onclick="showTab('users')">Usuários</button></div>
+  <div id="tabLista">
+  <div class="tablebox"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table><div class="empty" id="empty">Importe a planilha para começar.</div></div>
+  <div class="pager" id="pager"></div>
+  </div>
+  <div id="tabGraficos" style="display:none">
+  <div class="panels">
+    <div class="panel"><h3>Regiões com mais vencidos</h3><div id="pReg"></div></div>
+    <div class="panel"><h3>Grupos com mais vencidos</h3><div id="pGrp"></div></div>
+    <div class="panel"><h3>Municípios com mais vencidos</h3><div id="pMun"></div></div>
+  </div>
+
+  </div>
+  <div id="tabHoje" style="display:none">
+    <div class="panel" style="margin-bottom:10px">
+      <h3>Vencem hoje e amanhã <span id="hjTot" style="font-weight:normal;color:var(--mut)"></span></h3>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <label style="font-size:12px">Agrupar por <select id="hjBy" onchange="HJK=null;renderHoje()"><option value="regiao">Região</option><option value="grupo">Grupo</option><option value="atribuido">Atribuído a</option><option value="municipio">Município</option></select></label>
+        <button class="sec" onclick="copiarHoje('tickets')">📄 Copiar tickets</button>
+        <button class="sec" onclick="copiarHoje('resumo')">📋 Copiar resumo</button>
+        <span style="font-size:11px;color:var(--mut)">Clique numa linha do resumo (ex.: OT) para listar só esses chamados embaixo; clique de novo para voltar a todos. Segue os filtros do topo.</span>
+      </div>
+      <div id="hjResumo"></div>
+    </div>
+    <div class="tablebox"><table><thead id="hjHead"></thead><tbody id="hjBody"></tbody></table></div>
+    <div class="pager" id="hjNote"></div>
+  </div>
+  <div id="tabSem" style="display:none">
+    <div class="panel" style="margin-bottom:10px">
+      <h3>Relatório semanal</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <button onclick="gerarRel()">Gerar relatório</button>
+        <button class="sec" onclick="copyText($('relTxt').value,'Relatório copiado.')">📋 Copiar texto</button>
+        <button class="sec" onclick="relExcel()">📊 Baixar Excel</button>
+      </div>
+      <textarea id="relTxt" rows="16" style="width:100%;box-sizing:border-box;border:1px solid var(--bd);border-radius:6px;padding:8px;font:12px/1.4 Consolas,monospace" placeholder="Clique em Gerar relatório. Ele usa todos os chamados abertos da planilha atual (ignora os filtros)."></textarea>
+    </div>
+    <div class="panel">
+      <h3>Comparar importações</h3>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <label style="font-size:12px">Importação <select id="smSel" onchange="renderSem()"></select></label>
+        <span style="font-size:11px;color:var(--mut)">Compara com a importação anterior da lista "Em aberto".</span>
+      </div>
+      <div id="smBody"></div>
+    </div>
+  </div>
+  <div id="tabAreas" style="display:none">
+    <div class="panel" style="margin-bottom:10px">
+      <h3 id="aTitulo">Cadastro de área</h3>
+      <div class="filters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <label>Regional<input id="aReg" list="lAReg" placeholder="ex.: OT" style="width:110px"></label>
+        <label>Município<input id="aMun" list="lMun" placeholder="município" style="width:180px"></label>
+        <label>Nome / local<input id="aLocal" placeholder="ex.: ETE Centro" style="width:200px"></label>
+        <label>Endereço<input id="aEnd" placeholder="rua, número, bairro" style="width:280px"></label>
+        <label>Geolocalização<input id="aGeo" placeholder="-23.5505, -46.6333" style="width:190px"></label>
+      </div>
+      <div class="filters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
+        <label>Roçada normal (m²)<input id="aRN" inputmode="decimal" placeholder="0" style="width:130px"></label>
+        <label>Roçada de brita (m²)<input id="aRB" inputmode="decimal" placeholder="0" style="width:130px"></label>
+        <label>Herbicida (m²)<input id="aHB" inputmode="decimal" placeholder="0" style="width:130px"></label>
+        <button onclick="salvarArea()" id="aSalvar">Salvar área</button>
+        <button class="sec" id="aCancel" style="display:none" onclick="limparArea()">Cancelar edição</button>
+      </div>
+      <datalist id="lAReg"></datalist>
+    </div>
+    <div class="panel">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <h3 style="margin:0">Áreas cadastradas <span id="aTot" style="font-weight:normal;color:var(--mut)"></span></h3>
+        <input id="aBusca" placeholder="Buscar..." oninput="renderAreas()" style="width:180px">
+        <select id="aFReg" onchange="renderAreas()"></select>
+        <button class="sec" onclick="areasExcel()">📊 Baixar Excel</button>
+        <button class="sec" onclick="$('aFile').click()" title="Importa uma planilha (.xlsx ou .csv) com as áreas">📥 Importar planilha</button>
+        <button class="sec" onclick="areasModelo()" title="Baixa uma planilha vazia só com os cabeçalhos certos">📄 Baixar modelo</button>
+        <input type="file" id="aFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="if(this.files[0])importAreas(this.files[0]);this.value=''">
+        <button class="sec" onclick="areasCopiar()">📋 Copiar tabela</button>
+      </div>
+      <div class="tablebox"><table><thead><tr><th>Regional / Município</th><th>Nome / local</th><th>Endereço</th><th>Geolocalização</th><th>Roçada normal (m²)</th><th>Roçada de brita (m²)</th><th>Herbicida (m²)</th><th>Total (m²)</th><th></th></tr></thead><tbody id="aBody"></tbody></table></div>
+    </div>
+  </div>
+  <div id="tabUsers" style="display:none">
+   <div class="panel usf" style="margin-bottom:12px">
+    <h3>Novo usuário</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:end">
+     <label>Nome<input id="usNome"></label><label>E-mail (login)<input id="usUser" type="email"></label><label>Senha provisória<input id="usPass" type="password" autocomplete="new-password"></label>
+     <label>Perfil<select id="usPerfil"><option value="analista">Analista</option><option value="admin">Administrador</option></select></label>
+     <button onclick="usAdd()">Criar usuário</button>
+    </div>
+    <div style="font-size:11px;color:var(--mut);margin-top:6px"><b>Administrador:</b> acesso e alteração em tudo. <b>Analista:</b> vê tudo, mas só altera a aba Áreas (não importa planilhas, não restaura backup, não mexe em anotações/acompanhamento nem em usuários). <b>Pendente:</b> quem criou conta sozinho e ainda não foi liberado. <b>Bloqueado:</b> sem acesso. A regra vale no servidor, não só na tela.</div>
+   </div>
+   <div class="panel"><h3>Usuários</h3><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th></th></tr></thead><tbody id="usBody"></tbody></table></div>
+  </div>
+</main>
+
+<dialog id="dlg"><div class="hd"><b id="dTitle"></b><span style="margin-left:auto"></span><button class="sec" id="dStar"></button><button class="sec" onclick="dlg.close()">Fechar</button></div><div class="bd" id="dBody"></div></dialog>
+
+<script>
+"use strict";
+// ---------- Columns of the weekly spreadsheet ----------
+const COLS = [
+ ["ticket","Ticket",1],["solicitacao","Solicitação"],["endereco","Endereço do local"],["local","Nome do Local"],
+ ["tipologia","Tipologia de Prédio"],["vencimento","VENCIMENTO CHAMADO",1],["horasUteis","Horas úteis restantes"],
+ ["municipio","Município",1],["categoria","CATEGORIA"],["motivo","Motivo"],["status","Status"],
+ ["motivoPend","Motivo da pendência"],["atualizado","Atualizado em"],["atribuido","Atribuído a"],
+ ["abertura","Data de abertura",1],["encerramento","Data de encerramento"],["usuario","Usuário final afetado"],
+ ["telefone","Telefone"],["reabertura","Reabertura"],["regiao","Região",1],["grupo","Grupo de Atribuição",1]
+];
+const DATE_FIELDS = new Set(["vencimento","atualizado","abertura","encerramento"]);
+const TRACK = ["status","vencimento","motivoPend","atribuido","grupo","regiao","encerramento"];
+// final statuses: no timer, counted separately
+function finalKind(s){s=s||"";if(/rejeit/i.test(s))return "rejeitado";if(/cancel/i.test(s))return "cancelado";if(/encerr|fechad/i.test(s))return "encerrado";if(/conclu|resolvid/i.test(s))return "concluido";return null}
+const CLOSED = s => !!finalKind(s);
+const DONE = new Set(["concluido","encerrado","cancelado","rejeitado","saiu"]);
+const norm = s => String(s??"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const HDR = {}; COLS.forEach(c=>HDR[norm(c[1])]=c[0]);
+
+// ---------- Storage (IndexedDB, stays on this computer) ----------
+let db;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open("controleChamados",1);
+ r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("tickets",{keyPath:"ticket"});d.createObjectStore("imports",{keyPath:"id",autoIncrement:true});d.createObjectStore("meta")};
+ r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
+const getAll=s=>new Promise((res,rej)=>{const r=db.transaction(s).objectStore(s).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+function idbPut(s,items){return new Promise((res,rej)=>{const t=db.transaction(s,"readwrite"),o=t.objectStore(s);items.forEach(i=>o.put(i));t.oncomplete=res;t.onerror=()=>rej(t.error)})}
+function idbClear(ss){return new Promise((res,rej)=>{const t=db.transaction(ss,"readwrite");ss.forEach(s=>t.objectStore(s).clear());t.oncomplete=res;t.onerror=()=>rej(t.error)})}
+function metaGet(k){return new Promise(res=>{const r=db.transaction("meta").objectStore("meta").get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)})}
+function metaPutL(k,v){return new Promise(res=>{const t=db.transaction("meta","readwrite");t.objectStore("meta").put(v,k);t.oncomplete=res})}
+
+// ---------- Nuvem (Supabase): login e dados compartilhados. A chave abaixo é pública por definição; quem manda é a regra no servidor (RLS). ----------
+const SB_URL="https://uwbnjgsqltyrlyxbadkc.supabase.co",SB_KEY="sb_publishable_mhF7AyzkOOmS68T2WnIsNA_FaKoPBQ-";
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const chunks=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
+const ck=r=>{if(r&&r.error)throw r.error;return r};
+async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;await fn(items[k],k)}}))}
+let AKNOWN=new Set(); // ids de áreas que existiam na nuvem na última leitura (para saber o que foi apagado de verdade)
+async function putMany(s,items){
+ if(s==="imports")items.forEach((i,k)=>{if(i.id==null)i.id=Date.now()+k});
+ await idbPut(s,items);
+ if(!ME||ME.perfil!=="admin")return;
+ if(s==="tickets"){const parts=chunks(items,300);let n=0;await pool(parts,3,async p=>{ck(await sb.from("tickets").upsert(p.map(t=>({ticket:t.ticket,data:t}))));n+=p.length;if(items.length>1500)prog(`Enviando para a nuvem: ${Math.min(n,items.length)}/${items.length}`)})}
+ else if(s==="imports")ck(await sb.from("imports").upsert(items.map(i=>({id:i.id,data:i}))));
+}
+async function pushAreas(arr){
+ const ids=new Set(arr.map(a=>String(a.id)));
+ const del=[...AKNOWN].filter(i=>!ids.has(i));
+ for(const c of chunks(del,100))ck(await sb.from("areas").delete().in("id",c));
+ for(const c of chunks(arr,200))ck(await sb.from("areas").upsert(c.map(a=>({id:String(a.id),data:a}))));
+ AKNOWN=ids}
+async function metaPut(k,v){await metaPutL(k,v);if(k==="lastSync"||k==="epoch"||!ME)return;
+ if(k==="areas")return pushAreas(v);
+ ck(await sb.from("meta").upsert({key:k,value:v}))}
+async function refreshAreas(){if(!ME)return;try{const r=ck(await sb.from("areas").select("id,data"));AREAS=r.data.map(x=>({...x.data,id:x.id}));AKNOWN=new Set(r.data.map(x=>x.id));await metaPutL("areas",AREAS);if(typeof CUR!=="undefined"&&CUR==="areas")renderAreas()}catch(e){toast("Não consegui atualizar as áreas da nuvem: "+(e.message||e))}}
+function prog(m){if($("login").style.display!=="none")$("lgSub").textContent=m;else toast(m,60000)}
+let SYNCING=false,LASTSYNC=0;
+async function remoteMaxUpdated(){const r=ck(await sb.from("tickets").select("updated_at").order("updated_at",{ascending:false}).limit(1));return r.data[0]?Date.parse(r.data[0].updated_at):0}
+// baixa da nuvem só o que mudou desde a última vez; devolve quantos chamados vieram
+async function syncCloud(){
+ if(!ME||SYNCING)return 0;SYNCING=true;let got=0;
+ try{
+  const ep=ck(await sb.from("meta").select("value").eq("key","epoch").maybeSingle());const rep=ep.data?ep.data.value:0,lep=(await metaGet("epoch"))||0;let last=(await metaGet("lastSync"))||0;
+  if(rep!==lep){await idbClear(["tickets","imports"]);last=0}
+  const since=last?new Date(last-10000).toISOString():null;
+  let cq=sb.from("tickets").select("ticket",{count:"exact",head:true});if(since)cq=cq.gte("updated_at",since);
+  const n=ck(await cq).count||0,PG=1000,pgs=Array.from({length:Math.ceil(n/PG)},(_,i)=>i);let mx=last,done=0;
+  await pool(pgs,4,async p=>{let q=sb.from("tickets").select("ticket,data,updated_at");if(since)q=q.gte("updated_at",since);
+   const r=ck(await q.order("updated_at").order("ticket").range(p*PG,p*PG+PG-1));await idbPut("tickets",r.data.map(x=>x.data));
+   r.data.forEach(x=>{const t=Date.parse(x.updated_at);if(t>mx)mx=t});done+=r.data.length;if(n>3000)prog(`Baixando chamados da nuvem: ${done}/${n}`)});
+  got=n;
+  const im=ck(await sb.from("imports").select("id,data").order("id"));await idbClear(["imports"]);await idbPut("imports",im.data.map(x=>({...x.data,id:x.id})));
+  const rg=ck(await sb.from("meta").select("value").eq("key","regioes").maybeSingle());if(rg.data)await metaPutL("regioes",rg.data.value);
+  await refreshAreas();
+  await metaPutL("epoch",rep);if(mx>last)await metaPutL("lastSync",mx);
+  LASTSYNC=Date.now()}
+ finally{SYNCING=false}
+ return got}
+async function syncNow(){try{toast("Sincronizando...",60000);const n=await syncCloud();await load();toast(n?`Sincronizado: ${n} chamados novos/alterados.`:"Tudo atualizado.",3000)}catch(e){toast("Falha ao sincronizar: "+(e.message||e),8000)}}
+// envia tudo o que está neste computador para a nuvem (primeira carga / restauração de backup)
+async function uploadTudo(tk,im,rg,ar){
+ const ids=[];for(let o=0;;o+=1000){const r=ck(await sb.from("tickets").select("ticket").order("ticket").range(o,o+999));ids.push(...r.data.map(x=>x.ticket));if(r.data.length<1000)break}
+ const keep=new Set(tk.map(t=>t.ticket));for(const c of chunks(ids.filter(i=>!keep.has(i)),100))ck(await sb.from("tickets").delete().in("ticket",c));
+ const old=ck(await sb.from("imports").select("id"));const ik=new Set(im.map(i=>i.id));const di=old.data.map(x=>x.id).filter(i=>!ik.has(i));if(di.length)ck(await sb.from("imports").delete().in("id",di));
+ const parts=chunks(tk,300);let n=0;await pool(parts,3,async p=>{ck(await sb.from("tickets").upsert(p.map(t=>({ticket:t.ticket,data:t}))));n+=p.length;prog(`Enviando para a nuvem: ${Math.min(n,tk.length)}/${tk.length}`)});
+ if(im.length)ck(await sb.from("imports").upsert(im.map(i=>({id:i.id,data:i}))));
+ ck(await sb.from("meta").upsert({key:"regioes",value:rg||{}}));
+ if(ar)await pushAreas(ar);
+ const ep=Date.now();ck(await sb.from("meta").upsert({key:"epoch",value:ep}));await metaPutL("epoch",ep);await metaPutL("lastSync",await remoteMaxUpdated())}
+
+let T=[], IMPORTS=[], REGIOES={}; // REGIOES: municipio(norm) -> {lote, analista}
+
+// ---------- Parsing helpers ----------
+function toDate(v){
+ if(v==null||v==="")return null;
+ if(typeof v==="number"){const p=XLSX.SSF.parse_date_code(v);if(!p)return null;return new Date(p.y,p.m-1,p.d,p.H,p.M,Math.round(p.S)).getTime()}
+ if(v instanceof Date)return v.getTime();
+ const m=String(v).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+ if(m){let y=+m[3];if(y<100)y+=2000;return new Date(y,m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0)).getTime()}
+ const d=Date.parse(v);return isNaN(d)?null:d}
+function hmsToSec(v){if(v==null||v==="")return null;if(typeof v==="number")return Math.round(v*86400);
+ const m=String(v).match(/^(-?\d+):(\d{2})(?::(\d{2}))?/);return m?(+m[1])*3600+(+m[2])*60+(+(m[3]||0)):null}
+
+async function importFile(file){if(!needAdm())return;
+ toast("Lendo "+file.name+"...");
+ const buf=await file.arrayBuffer();
+ const wb=XLSX.read(buf,{type:"array",cellDates:false});
+ const shName=wb.SheetNames.find(n=>["dados","encerrados","canceladosrejeitados","cancelados","rejeitados"].includes(norm(n)))||wb.SheetNames[0];
+ const rows=XLSX.utils.sheet_to_json(wb.Sheets[shName],{header:1,raw:true,defval:null});
+ let hi=rows.findIndex(r=>r&&r.some(c=>norm(c)==="ticket"));
+ if(hi<0){toast("Não achei a coluna 'Ticket' na planilha.");return}
+ const map=rows[hi].map(h=>HDR[norm(h)]||null);
+ if(!map.includes("vencimento"))toast("Aviso: coluna 'VENCIMENTO CHAMADO' não encontrada.");
+ // optional Regiões sheet (Município -> Lote / Analista)
+ const rs=wb.SheetNames.find(n=>norm(n)==="regioes");
+ if(rs){const rr=XLSX.utils.sheet_to_json(wb.Sheets[rs],{defval:null});const m={};
+   rr.forEach(r=>{const k=Object.keys(r);const mun=r[k.find(x=>norm(x)==="municipio")];if(mun)m[norm(mun)]={lote:r[k.find(x=>norm(x)==="veman")]||"",analista:r[k.find(x=>norm(x)==="analistaadm")]||""}});
+   if(Object.keys(m).length){REGIOES=m;await metaPut("regioes",m)}}
+ const now=Date.now();
+ const old=new Map(T.map(t=>[t.ticket,t]));
+ // parse all rows first, then decide which list this file is
+ const parsed=[];
+ for(let i=hi+1;i<rows.length;i++){
+  const r=rows[i];if(!r)continue;const d={};
+  map.forEach((k,j)=>{if(!k)return;let v=r[j];if(DATE_FIELDS.has(k))v=toDate(v);else if(k==="horasUteis")v=hmsToSec(v);else if(v!=null)v=String(v).trim();d[k]=v});
+  if(d.ticket&&/^[A-Z]{2,}\d+/i.test(d.ticket))parsed.push(d)}
+ const nFinal=parsed.filter(d=>["encerrado","cancelado","rejeitado"].includes(finalKind(d.status))).length;
+ // a list where (almost) everything is encerrado/cancelado/rejeitado is a "finalizados" list; otherwise it is the EM ABERTO list
+ const fonte=parsed.length&&nFinal/parsed.length>0.9?(parsed.some(d=>finalKind(d.status)==="encerrado")?"encerrados":"cancelados"):"aberto";
+ const seen=new Set();let novos=0,alterados=0,voltaram=0,mantidos=0;
+ const out=[];
+ for(const d of parsed){
+  seen.add(d.ticket);
+  const o=old.get(d.ticket);
+  if(!o){novos++;out.push({...d,fonte,primeiraVez:now,ultimaVez:now,ativo:true,hist:[],estrela:false,nota:""});continue}
+  // an already-finalized ticket is not reopened by an older row of the open list
+  if(fonte==="aberto"&&o.fonte!=="aberto"&&CLOSED(o.status)&&!CLOSED(d.status)&&(d.atualizado||0)<=(o.atualizado||0)){mantidos++;continue}
+  d.fonte=fonte;
+  const hist=o.hist||[];let mud=false;
+  TRACK.forEach(k=>{if((o[k]??null)!==(d[k]??null)){hist.push({em:now,campo:k,de:o[k]??null,para:d[k]??null});mud=true}});
+  if(!o.ativo&&fonte==="aberto"){hist.push({em:now,campo:"planilha",de:"saiu",para:"voltou"});voltaram++}
+  if(mud)alterados++;
+  out.push({...o,...d,hist,ultimaVez:now,ativo:true});
+ }
+ let sairam=0;
+ // "saiu da planilha" only applies to the EM ABERTO list (finished lists may be partial or cumulative)
+ if(fonte==="aberto")for(const o of T){if(!seen.has(o.ticket)&&o.ativo&&(o.fonte||"aberto")==="aberto"){o.ativo=false;o.saiuEm=now;(o.hist=o.hist||[]).push({em:now,campo:"planilha",de:"presente",para:"saiu"});out.push(o);sairam++}}
+ await putMany("tickets",out);
+ const TIPO={aberto:"Em aberto",encerrados:"Encerrados",cancelados:"Cancelados/Rejeitados"};
+ const mm=new Map(T.map(t=>[t.ticket,t]));out.forEach(o=>mm.set(o.ticket,o));const ab0=[...mm.values()].filter(t=>t.ativo&&!CLOSED(t.status));
+ const imp={data:now,arquivo:file.name,tipo:TIPO[fonte],fonte,total:seen.size,novos,alterados,sairam,voltaram,aberto:ab0.length,vencidos:ab0.filter(t=>t.vencimento&&t.vencimento<now).length};
+ await putMany("imports",[imp]);
+ await load();
+ toast(`Importado: ${file.name} (lista ${TIPO[fonte]})\n${seen.size} chamados na planilha\n${novos} novos · ${alterados} com mudança${fonte==="aberto"?` · ${sairam} saíram da planilha`:""}${voltaram?` · ${voltaram} voltaram`:""}${mantidos?` · ${mantidos} já finalizados mantidos`:""}`,9000);
+}
+
+// ---------- Deadline situation ----------
+const DAY=86400000;
+function sit(t,now){
+ if(!t.ativo)return "saiu";
+ {const f=finalKind(t.status);if(f)return f}
+ if(!t.vencimento)return "semvenc";
+ const diff=t.vencimento-now;
+ if(diff<0)return "vencido";
+ const e=new Date(now);e.setHours(23,59,59,999);
+ if(t.vencimento<=e.getTime())return "hoje";
+ if(diff<=2*DAY)return "48h";
+ if(diff<=7*DAY)return "7d";
+ return "ok";
+}
+const SIT={vencido:["Vencido","#d93025"],hoje:["Vence hoje","#e8710a"],"48h":["Vence em 48h","#c99a00"],"7d":["Vence em 7 dias","#1a73e8"],ok:["No prazo","#188038"],semvenc:["Sem vencimento","#80868b"],concluido:["Concluído","#5f6368"],encerrado:["Encerrado","#3c4043"],cancelado:["Cancelado","#6d4c41"],rejeitado:["Rejeitado","#ad1457"],saiu:["Saiu da planilha","#9aa0a6"]};
+function fmtDur(ms){const neg=ms<0;ms=Math.abs(ms);const d=Math.floor(ms/DAY),h=Math.floor(ms%DAY/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);
+ const p=n=>String(n).padStart(2,"0");return (neg?"-":"")+(d?d+"d ":"")+p(h)+":"+p(m)+":"+p(s)}
+function fmtHU(sec){if(sec==null)return "";const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return h+"h"+String(m).padStart(2,"0")}
+const fd=ms=>ms?new Date(ms).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+const fdd=ms=>ms?new Date(ms).toLocaleDateString("pt-BR"):"";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const info=t=>REGIOES[norm(t.municipio)]||{};
+
+// ---------- State / filters ----------
+let FILT=[],page=0,PS=100,sortK="vencimento",sortDir=1,cardSit="";
+const $=id=>document.getElementById(id);
+function opts(sel,vals,label="todos"){const cur=sel.value;sel.innerHTML=`<option value="">${label}</option>`+vals.map(v=>`<option>${esc(v)}</option>`).join("");if(vals.includes(cur))sel.value=cur}
+const uniq=k=>[...new Set(T.filter(t=>t.ativo).map(k).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+
+async function load(){
+ T=await getAll("tickets");IMPORTS=await getAll("imports");REGIOES=(await metaGet("regioes"))||{};AREAS=(await metaGet("areas"))||[];
+ opts($("fReg"),uniq(t=>t.regiao));opts($("fGrp"),uniq(t=>t.grupo));opts($("fSta"),uniq(t=>t.status));
+ opts($("fPen"),uniq(t=>t.motivoPend));opts($("fCat"),uniq(t=>t.categoria));opts($("fAna"),uniq(t=>info(t).analista));
+ $("lMun").innerHTML=uniq(t=>t.municipio).map(v=>`<option value="${esc(v)}">`).join("");
+ const so=$("fSit");if(!so.options.length){so.innerHTML=`<option value="">todas</option><option value="aberto">Em aberto (todos)</option><option value="finalizado">Finalizados (todos)</option>`+Object.entries(SIT).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("");so.value="aberto"}
+ const last=IMPORTS[IMPORTS.length-1];
+ $("hdrInfo").textContent=last?`Última planilha: ${last.arquivo} · importada ${fd(last.data)}`:"Sem dados";
+ $("drop").style.display=T.length?"none":"block";
+ apply();
+}
+
+function apply(){
+ const now=Date.now(),q=norm($("fq").value),reg=$("fReg").value,grp=$("fGrp").value,mun=norm($("fMun").value),
+  st=$("fSit").value||cardSit,sta=$("fSta").value,pen=$("fPen").value,cat=$("fCat").value,ana=$("fAna").value,atv=$("fAtv").value,
+  abD=$("fAbD").value?new Date($("fAbD").value+"T00:00").getTime():null,abA=$("fAbA").value?new Date($("fAbA").value+"T23:59:59").getTime():null;
+ T.forEach(t=>t._s=sit(t,now));
+ const LST=new Set(($("fLista").value||"").split(/[\s,;]+/).map(norm).filter(Boolean)),useL=LST.size>0;
+ const st0=st,atv0=atv;
+ FILT=T.filter(t=>{
+  if(useL){if(!LST.has(norm(t.ticket)))return false}
+  const st=useL?"":st0,atv=useL?"todos":atv0;
+  if(atv==="ativos"&&!t.ativo)return false;if(atv==="sairam"&&t.ativo)return false;if(atv==="estrela"&&!t.estrela)return false;
+  if(reg&&t.regiao!==reg)return false;if(grp&&t.grupo!==grp)return false;if(mun&&!norm(t.municipio).includes(mun))return false;
+  if(sta&&t.status!==sta)return false;if(pen&&t.motivoPend!==pen)return false;if(cat&&t.categoria!==cat)return false;
+  if(ana&&info(t).analista!==ana)return false;
+  if(st==="aberto"){if(DONE.has(t._s))return false}else if(st==="finalizado"){if(!DONE.has(t._s)||t._s==="saiu")return false}else if(st&&t._s!==st)return false;
+  if(abD&&(!t.abertura||t.abertura<abD))return false;if(abA&&(!t.abertura||t.abertura>abA))return false;
+  if(q&&!(norm(t.ticket).includes(q)||norm(t.local).includes(q)||norm(t.solicitacao).includes(q)||norm(t.atribuido).includes(q)||norm(t.municipio).includes(q)||norm(t.endereco).includes(q)))return false;
+  return true});
+ if(useL){const got=new Set(T.map(t=>norm(t.ticket))),miss=[...LST].filter(x=>!got.has(x));
+  $("listaInfo").innerHTML=`<b>${LST.size-miss.length}</b> de <b>${LST.size}</b> tickets da lista encontrados.`+(miss.length?` <span style="color:var(--red)">Não encontrados (${miss.length}): ${esc(miss.slice(0,30).join(", "))}${miss.length>30?"…":""}</span>`:"");
+  $("listaBox").style.display="block"}else $("listaInfo").textContent="";
+ sortRows();page=0;render();renderCards(now);renderPanels();renderWatch();renderExtra();
+}
+function sortRows(){const k=sortK,d=sortDir;FILT.sort((a,b)=>{let x=k==="dias"?-(a.abertura||0):a[k],y=k==="dias"?-(b.abertura||0):b[k];
+ if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (typeof x==="number"?x-y:String(x).localeCompare(String(y),"pt-BR"))*d})}
+
+// ---------- Rendering ----------
+const TCOLS=[["estrela","⭐"],["ticket","Ticket",1],["_s","Situação"],["vencimento","Vencimento",1],["timer","Tempo p/ vencer"],["horasUteis","Horas úteis (planilha)"],
+ ["status","Status"],["motivoPend","Pendência"],["regiao","Região",1],["municipio","Município",1],["local","Local"],["categoria","Categoria"],
+ ["grupo","Grupo de Atribuição",1],["abertura","Abertura",1],["dias","Dias aberto"],["atribuido","Atribuído a"]];
+function render(){
+ $("thead").innerHTML="<tr>"+TCOLS.map(([k,l,r])=>`<th class="${r?"red":""}" data-k="${k}">${l}${sortK===k?(sortDir>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>";
+ const now=Date.now(),rows=FILT.slice(page*PS,page*PS+PS);
+ $("tbody").innerHTML=rows.map(t=>{const s=SIT[t._s];
+  return `<tr data-t="${esc(t.ticket)}"><td class="star" data-star="1">${t.estrela?"★":"☆"}</td><td><b>${esc(t.ticket)}</b></td>
+  <td><span class="pill" style="background:${s[1]}">${s[0]}</span></td><td>${fd(t.vencimento)}</td>
+  <td class="timer" data-v="${t.vencimento||""}" data-s="${t._s}">${timerTxt(t,now)}</td><td>${fmtHU(t.horasUteis)}</td>
+  <td>${esc(t.status)}</td><td title="${esc(t.motivoPend)}">${esc(t.motivoPend)}</td><td>${esc(t.regiao)}</td><td>${esc(t.municipio)}</td>
+  <td title="${esc(t.local)}">${esc(t.local)}</td><td title="${esc(t.categoria)}">${esc(t.categoria)}</td><td title="${esc(t.grupo)}">${esc(t.grupo)}</td>
+  <td>${fdd(t.abertura)}</td><td>${t.abertura?Math.floor(((DONE.has(t._s)&&t.encerramento?t.encerramento:now)-t.abertura)/DAY):""}</td><td>${esc(t.atribuido)}</td></tr>`}).join("");
+ $("empty").style.display=FILT.length?"none":"block";$("empty").textContent=T.length?"Nenhum chamado com esses filtros.":"Importe a planilha para começar.";
+ const pages=Math.max(1,Math.ceil(FILT.length/PS));
+ $("pager").innerHTML=`<button class="sec" ${page?"":"disabled"} onclick="page--;render()">◀</button> Página ${page+1} de ${pages} · ${FILT.length.toLocaleString("pt-BR")} chamados <button class="sec" ${page<pages-1?"":"disabled"} onclick="page++;render()">▶</button>`;
+}
+function timerTxt(t,now){if(!t.vencimento||DONE.has(t._s))return "";const d=t.vencimento-now;
+ const c=d<0?"t-venc":t._s==="hoje"?"t-hoje":t._s==="48h"?"t-48":"t-ok";return `<span class="${c}">${d<0?"atrasado ":""}${fmtDur(Math.abs(d))}</span>`}
+function renderCards(now){
+ const A=T.filter(t=>t.ativo),c=k=>A.filter(t=>t._s===k).length,ab=A.filter(t=>!DONE.has(t._s));
+ const pend=ab.filter(t=>/pendente/i.test(t.status)).length,est=T.filter(t=>t.estrela).length,sai=T.filter(t=>!t.ativo).length;
+ const C=[["aberto","Em aberto",ab.length,"#12355b"],["vencido","Vencidos",c("vencido"),"#d93025"],["hoje","Vencem hoje",c("hoje"),"#e8710a"],["48h","Vencem em 48h",c("48h"),"#c99a00"],
+  ["7d","Vencem em 7 dias",c("7d"),"#1a73e8"],["ok","No prazo (+7 dias)",c("ok"),"#188038"],["semvenc","Sem vencimento",c("semvenc"),"#80868b"],["_pend","Pendentes (SLA pausado)",pend,"#8e24aa"],["_est","Acompanhando ⭐",est,"#f4b400"],["_sai","Saíram da planilha",sai,"#9aa0a6"]];
+ // finished tickets: counters only, no timer
+ const noPrazo=k=>{const L=A.filter(t=>t._s===k&&t.vencimento&&t.encerramento);if(!L.length)return "";const ok=L.filter(t=>t.encerramento<=t.vencimento).length;return ` · ${Math.round(ok/L.length*100)}% no prazo`};
+ const F=[["finalizado","Finalizados (total)",["concluido","encerrado","cancelado","rejeitado"].reduce((s,k)=>s+c(k),0),"#202124",""],
+  ["encerrado","Encerrados",c("encerrado"),"#3c4043",noPrazo("encerrado")],["concluido","Concluídos",c("concluido"),"#5f6368",noPrazo("concluido")],
+  ["cancelado","Cancelados",c("cancelado"),"#6d4c41",""],["rejeitado","Rejeitados",c("rejeitado"),"#ad1457",""]];
+ const cur=$("fSit").value||cardSit;
+ const card=([k,l,n,col,x])=>`<div class="card ${cur===k?"on":""}" data-c="${k}" style="border-left-color:${col}"><div class="n" style="color:${col}">${n.toLocaleString("pt-BR")}</div><div class="l">${l}${x||""}</div></div>`;
+ $("cards").innerHTML=C.map(card).join("")+`<div class="sep">Chamados finalizados (sem cronômetro)</div>`+F.map(card).join("");
+}
+const PIEC=["#d93025","#e8710a","#f9ab00","#188038","#1a73e8","#9334e6","#e52592","#00897b","#9aa0a6"];
+function bars(el,groups,field){
+ const G=groups.filter(g=>g.v>0).sort((a,b)=>b.v-a.v),tot=G.reduce((s,g)=>s+g.v,0);
+ if(!tot){$(el).innerHTML="<i>Nenhum chamado vencido com esses filtros.</i>";return}
+ const top=G.slice(0,8),rest=G.slice(8),rv=rest.reduce((s,g)=>s+g.v,0);
+ const S=top.map((g,i)=>({k:g.k,v:g.v,c:PIEC[i]}));if(rv)S.push({k:`Outros (${rest.length})`,v:rv,c:PIEC[8],o:1});
+ let ang=-Math.PI/2;const R=90,paths=S.map(s=>{const a0=ang,a1=ang+s.v/tot*2*Math.PI;ang=a1;
+  const t=`data-f="${field}" data-v="${esc(s.k)}"${s.o?' data-o="1"':""}`;
+  if(S.length===1)return `<circle cx="95" cy="95" r="${R}" fill="${s.c}" ${t}><title>${esc(s.k)}: ${s.v}</title></circle>`;
+  const x0=95+R*Math.cos(a0),y0=95+R*Math.sin(a0),x1=95+R*Math.cos(a1),y1=95+R*Math.sin(a1);
+  return `<path d="M95 95L${x0.toFixed(2)} ${y0.toFixed(2)}A${R} ${R} 0 ${a1-a0>Math.PI?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}Z" fill="${s.c}" ${t}><title>${esc(s.k)}: ${s.v.toLocaleString("pt-BR")} vencidos</title></path>`}).join("");
+ const lg=S.map(s=>`<div class="it" data-f="${field}" data-v="${esc(s.k)}"${s.o?' data-o="1"':""} title="${esc(s.k)}"><span class="sw" style="background:${s.c}"></span><span class="nm">${esc(s.k)}</span><span class="nu">${s.v.toLocaleString("pt-BR")} · ${(s.v/tot*100).toFixed(1).replace(".",",")}%</span></div>`).join("");
+ $(el).innerHTML=`<div class="pie"><svg viewBox="0 0 190 190" role="img" aria-label="Pizza de chamados vencidos">${paths}</svg><div class="lg">${lg}<div class="it" style="cursor:default"><span class="nm"><b>Total vencidos</b></span><span class="nu"><b>${tot.toLocaleString("pt-BR")}</b></span></div></div></div>`;
+}
+function group(field,by){const m={};FILT.filter(t=>!DONE.has(t._s)).forEach(t=>{const k=t[field]||"(vazio)";const g=m[k]||(m[k]={k,tot:0,v:0,h:0});g.tot++;if(t._s==="vencido")g.v++;else if(t._s==="hoje"||t._s==="48h")g.h++});
+ return Object.values(m).sort(by)}
+function renderPanels(){
+ bars("pReg",group("regiao",(a,b)=>a.k.localeCompare(b.k)),"fReg");
+ bars("pGrp",group("grupo",(a,b)=>b.v-a.v).slice(0,10),"fGrp");
+ bars("pMun",group("municipio",(a,b)=>b.v-a.v).slice(0,10),"fMun");
+}
+function renderWatch(){
+ const W=T.filter(t=>t.estrela).sort((a,b)=>(a.vencimento||9e15)-(b.vencimento||9e15));
+ $("watchPanel").style.display=W.length?"block":"none";const now=Date.now();
+ $("watch").innerHTML=W.map(t=>{const k=sit(t,now),s=SIT[k],live=t.vencimento&&!DONE.has(k);return `<div class="wcard" data-t="${esc(t.ticket)}" style="border-top:4px solid ${s[1]}">
+ <div class="s"><b>${esc(t.ticket)}</b> · ${esc(t.municipio||"")} · ${s[0]}</div>
+ <div class="big" data-v="${live?t.vencimento:""}">${live?fmtDur(t.vencimento-now):s[0]}</div>
+ <div class="s">Vence ${fd(t.vencimento)} · ${esc(t.status||"")}</div></div>`}).join("");
+}
+// live clock + timers, every second (visible rows only)
+setInterval(()=>{const now=Date.now();$("clock").textContent=new Date(now).toLocaleString("pt-BR");
+ document.querySelectorAll("#tbody td.timer").forEach(td=>{const v=+td.dataset.v;if(!v||DONE.has(td.dataset.s))return;
+  const d=v-now;const c=d<0?"t-venc":d<2*DAY?"t-48":"t-ok";td.innerHTML=`<span class="${td.dataset.s==="hoje"&&d>=0?"t-hoje":c}">${d<0?"atrasado ":""}${fmtDur(Math.abs(d))}</span>`});
+ document.querySelectorAll("#watch .big").forEach(el=>{const v=+el.dataset.v;if(v)el.textContent=fmtDur(v-now)});
+},1000);
+// recompute situations every minute (things become overdue while the page is open)
+setInterval(()=>{if(T.length){const keep=page;apply();page=Math.min(keep,Math.max(0,Math.ceil(FILT.length/PS)-1));render()}},60000);
+
+// ---------- Detail ----------
+const LBL={};COLS.forEach(c=>LBL[c[0]]=c[1]);
+function openDetail(id){
+ const t=T.find(x=>x.ticket===id);if(!t)return;const now=Date.now(),s=SIT[sit(t,now)],i=info(t);
+ $("dTitle").innerHTML=`${esc(t.ticket)} <span class="pill" style="background:${s[1]}">${s[0]}</span>`;
+ $("dStar").textContent=t.estrela?"★ Parar de acompanhar":"☆ Acompanhar";
+ $("dStar").onclick=()=>{toggleStar(t);openDetail(id)};
+ const fv=(k)=>{const v=t[k];if(DATE_FIELDS.has(k))return fd(v);if(k==="horasUteis")return fmtHU(v);return esc(v)};
+ const hist=(t.hist||[]).slice().reverse().map(h=>`<div>${fd(h.em)} — <b>${esc(LBL[h.campo]||h.campo)}</b>: ${esc(DATE_FIELDS.has(h.campo)?fd(h.de):h.de)||"(vazio)"} → ${esc(DATE_FIELDS.has(h.campo)?fd(h.para):h.para)||"(vazio)"}</div>`).join("")||"Sem mudanças registradas entre as planilhas.";
+ $("dBody").innerHTML=`<div class="grid2">
+  <div class="k">Tempo para vencer</div><div class="v timer">${t.vencimento?(t.vencimento<now?"atrasado "+fmtDur(now-t.vencimento):fmtDur(t.vencimento-now)):"—"}</div>
+  ${COLS.filter(c=>c[0]!=="ticket").map(([k,l,r])=>`<div class="k ${r?"red":""}">${l}</div><div class="v">${fv(k)}</div>`).join("")}
+  <div class="k">Lote Veman / Analista</div><div class="v">${esc(i.lote||"")} ${i.analista?"· "+esc(i.analista):""}</div>
+  <div class="k">Visto pela 1ª vez</div><div class="v">${fd(t.primeiraVez)}</div>
+  <div class="k">Última planilha</div><div class="v">${fd(t.ultimaVez)}${t.ativo?"":" (saiu da planilha)"}</div></div>
+  <h4>Minhas anotações</h4><textarea id="dNota">${esc(t.nota||"")}</textarea>
+  <div style="margin-top:6px"><button class="adm" onclick="saveNota('${esc(t.ticket)}')">Salvar anotação</button></div>
+  <h4>Histórico de mudanças</h4><div class="hist">${hist}</div>`;
+ if(!$("dlg").open)$("dlg").showModal();
+}
+async function saveNota(id){if(!needAdm())return;const t=T.find(x=>x.ticket===id);t.nota=$("dNota").value;await putMany("tickets",[t]);toast("Anotação salva.")}
+async function toggleStar(t){if(!needAdm())return;t.estrela=!t.estrela;await putMany("tickets",[t]);renderCards(Date.now());renderWatch();render()}
+
+// ---------- Export / backup ----------
+function exportView(){
+ if(!FILT.length)return toast("Nada para exportar.");const now=Date.now();
+ const data=FILT.map(t=>{const o={"Situação":SIT[t._s][0],"Tempo p/ vencer":t.vencimento&&!DONE.has(t._s)?(t.vencimento<now?"-":"")+fmtDur(Math.abs(t.vencimento-now)):""};
+  COLS.forEach(([k,l])=>{let v=t[k];if(DATE_FIELDS.has(k))v=v?new Date(v):null;else if(k==="horasUteis")v=fmtHU(v);o[l]=v});
+  o["Dias aberto"]=t.abertura?Math.floor((now-t.abertura)/DAY):"";o["Analista"]=info(t).analista||"";o["Acompanhando"]=t.estrela?"Sim":"";o["Anotação"]=t.nota||"";return o});
+ const ws=XLSX.utils.json_to_sheet(data,{cellDates:true,dateNF:"dd/mm/yyyy hh:mm"});const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Chamados");
+ XLSX.writeFile(wb,`chamados_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+function backup(){const b=new Blob([JSON.stringify({v:1,tickets:T.map(({_s,...r})=>r),imports:IMPORTS,regioes:REGIOES})],{type:"application/json"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`backup_chamados_${new Date().toISOString().slice(0,10)}.json`;a.click()}
+async function restore(file){if(!needAdm())return;try{const j=JSON.parse(await file.text());if(!j.tickets)throw 0;
+ if(!confirm(`Restaurar ${j.tickets.length} chamados do backup? Os dados atuais serão substituídos.`))return;
+ const im=(j.imports||[]).map((r,k)=>({...r,id:r.id??Date.now()+k}));
+ toast("Restaurando e enviando para a nuvem...",600000);
+ await idbClear(["tickets","imports"]);await idbPut("tickets",j.tickets);await idbPut("imports",im);await metaPutL("regioes",j.regioes||{});
+ await uploadTudo(j.tickets,im,j.regioes||{},null);await load();toast("Backup restaurado e enviado para a nuvem.")}
+ catch(e){toast(e===0||e instanceof SyntaxError?"Arquivo de backup inválido.":"Erro ao restaurar: "+(e.message||e),8000)}}
+function showImports(){
+ $("dTitle").textContent="Histórico de importações";$("dStar").textContent="";$("dStar").onclick=null;$("dStar").style.display="none";
+ $("dBody").innerHTML=IMPORTS.length?`<table><tr><th>Data</th><th>Arquivo</th><th>Lista</th><th>Na planilha</th><th>Novos</th><th>Mudaram</th><th>Saíram</th></tr>`+
+  IMPORTS.slice().reverse().map(i=>`<tr><td>${fd(i.data)}</td><td>${esc(i.arquivo)}</td><td>${esc(i.tipo||"Em aberto")}</td><td>${i.total}</td><td>${i.novos}</td><td>${i.alterados}</td><td>${i.sairam}</td></tr>`).join("")+"</table>":"Nenhuma importação ainda.";
+ $("dlg").showModal();$("dlg").addEventListener("close",()=>$("dStar").style.display="",{once:true});
+}
+function clearFilters(){$("fLista").value="";["fq","fMun","fAbD","fAbA"].forEach(i=>$(i).value="");["fReg","fGrp","fSit","fSta","fPen","fCat","fAna"].forEach(i=>$(i).value="");$("fAtv").value="ativos";$("fSit").value="aberto";cardSit="";apply()}
+let toastT;function toast(m,ms=4000){let e=document.querySelector(".toast");if(!e){e=document.createElement("div");e.className="toast";document.body.appendChild(e)}e.textContent=m;e.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>e.style.display="none",ms)}
+
+// ---------- Events ----------
+$("fileIn").onchange=e=>{importMany([...e.target.files]);e.target.value=""};
+$("bkIn").onchange=e=>{const f=e.target.files[0];if(f)restore(f);e.target.value=""};
+["fReg","fGrp","fSta","fPen","fCat","fAna","fAtv","fAbD","fAbA"].forEach(i=>$(i).onchange=apply);
+$("fSit").onchange=()=>{cardSit="";apply()};
+let qT;["fq","fMun"].forEach(i=>$(i).oninput=()=>{clearTimeout(qT);qT=setTimeout(apply,250)});
+$("cards").onclick=e=>{const c=e.target.closest(".card");if(!c)return;const k=c.dataset.c;
+ if(k==="_est"){$("fAtv").value=$("fAtv").value==="estrela"?"ativos":"estrela";cardSit="";$("fSit").value=""}
+ else if(k==="_sai"){$("fAtv").value=$("fAtv").value==="sairam"?"ativos":"sairam";cardSit="";$("fSit").value=""}
+ else if(k==="_pend"){$("fSta").value=$("fSta").value==="Pendente"?"":"Pendente"}
+ else{$("fSit").value=$("fSit").value===k?"":k;cardSit=""}apply()};
+document.querySelector(".panels").onclick=e=>{const b=e.target.closest("[data-f]");if(!b||b.dataset.o)return;const el=$(b.dataset.f);el.value=el.value===b.dataset.v?"":b.dataset.v;apply();showTab("lista")};
+$("thead").onclick=e=>{const th=e.target.closest("th");if(!th)return;const k=th.dataset.k;if(k==="timer")return sortBy("vencimento");if(k==="estrela")return;sortBy(k==="_s"?"vencimento":k)};
+function sortBy(k){if(sortK===k)sortDir=-sortDir;else{sortK=k;sortDir=1}sortRows();page=0;render()}
+$("tbody").onclick=e=>{if(e.altKey)return;const tr=e.target.closest("tr");if(!tr)return;const t=T.find(x=>x.ticket===tr.dataset.t);if(e.target.dataset.star)return toggleStar(t);
+ const sel=getSelection();if(sel&&!sel.isCollapsed&&String(sel).trim())return; // arrastou para selecionar texto: não abre o detalhe
+ openDetail(tr.dataset.t)};
+// ---------- Cadastro de áreas ----------
+let AREAS=[],AEDIT=null;
+const numM=v=>{v=String(v??"").trim();if(!v)return 0;if(v.includes(",")||/^\d{1,3}(\.\d{3})+$/.test(v))v=v.replace(/\./g,"").replace(",",".");const n=parseFloat(v);return isNaN(n)?0:n};
+const m2=n=>(n||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
+const aTotal=a=>(a.rn||0)+(a.rb||0)+(a.hb||0);
+async function salvarArea(){const reg=$("aReg").value.trim(),mun=$("aMun").value.trim();
+ if(!reg||!mun){toast("Preencha a Regional e o Município.");return}
+ const a={id:AEDIT||("a"+Date.now()+Math.random().toString(36).slice(2,6)),reg,mun,local:$("aLocal").value.trim(),end:$("aEnd").value.trim(),geo:$("aGeo").value.trim(),rn:numM($("aRN").value),rb:numM($("aRB").value),hb:numM($("aHB").value)};
+ const i=AREAS.findIndex(x=>x.id===a.id);if(i>=0)AREAS[i]=a;else AREAS.push(a);
+ await metaPut("areas",AREAS);limparArea();renderAreas();toast("Área salva.")}
+function limparArea(){AEDIT=null;["aReg","aMun","aLocal","aEnd","aGeo","aRN","aRB","aHB"].forEach(i=>$(i).value="");$("aTitulo").textContent="Cadastro de área";$("aSalvar").textContent="Salvar área";$("aCancel").style.display="none"}
+function editarArea(id){const a=AREAS.find(x=>x.id===id);if(!a)return;AEDIT=id;$("aReg").value=a.reg;$("aMun").value=a.mun;$("aLocal").value=a.local;$("aEnd").value=a.end;$("aGeo").value=a.geo;$("aRN").value=String(a.rn||"").replace(".",",");$("aRB").value=String(a.rb||"").replace(".",",");$("aHB").value=String(a.hb||"").replace(".",",");
+ $("aTitulo").textContent="Editando área";$("aSalvar").textContent="Salvar alterações";$("aCancel").style.display="";window.scrollTo(0,$("tabAreas").offsetTop-60)}
+async function apagarArea(id){const a=AREAS.find(x=>x.id===id);if(!a||!confirm(`Apagar a área "${a.local||a.mun}" (${a.mun})?`))return;AREAS=AREAS.filter(x=>x.id!==id);await metaPut("areas",AREAS);if(AEDIT===id)limparArea();renderAreas()}
+function areasFilt(){const q=norm($("aBusca").value),r=$("aFReg").value;
+ return AREAS.filter(a=>(!r||a.reg===r)&&(!q||norm([a.reg,a.mun,a.local,a.end,a.geo].join(" ")).includes(q))).sort((a,b)=>a.reg.localeCompare(b.reg,"pt-BR")||a.mun.localeCompare(b.mun,"pt-BR")||(a.local||"").localeCompare(b.local||"","pt-BR"))}
+function renderAreas(){
+ const regs=[...new Set(AREAS.map(a=>a.reg))].sort((a,b)=>a.localeCompare(b,"pt-BR")),cur=$("aFReg").value;
+ $("aFReg").innerHTML='<option value="">todas as regionais</option>'+regs.map(r=>`<option>${esc(r)}</option>`).join("");if(regs.includes(cur))$("aFReg").value=cur;
+ $("lAReg").innerHTML=[...new Set([...regs,...uniq(t=>t.regiao)])].map(r=>`<option value="${esc(r)}">`).join("");
+ const L=areasFilt(),sum=l=>({rn:l.reduce((s,a)=>s+(a.rn||0),0),rb:l.reduce((s,a)=>s+(a.rb||0),0),hb:l.reduce((s,a)=>s+(a.hb||0),0)});
+ const cel=(s,b)=>{const t=s.rn+s.rb+s.hb;return `<td>${b?"<b>":""}${m2(s.rn)}${b?"</b>":""}</td><td>${b?"<b>":""}${m2(s.rb)}${b?"</b>":""}</td><td>${b?"<b>":""}${m2(s.hb)}${b?"</b>":""}</td><td><b>${m2(t)}</b></td>`};
+ let h="",g=sum(L);
+ $("aTot").textContent=`· ${L.length} áreas · roçada normal ${m2(g.rn)} m² · brita ${m2(g.rb)} m² · herbicida ${m2(g.hb)} m²`;
+ regs.filter(r=>L.some(a=>a.reg===r)).forEach(r=>{const LR=L.filter(a=>a.reg===r);
+  h+=`<tr style="background:#dbe6f5"><td colspan="4"><b>Regional ${esc(r)}</b> · ${LR.length} áreas</td>${cel(sum(LR),1)}<td></td></tr>`;
+  [...new Set(LR.map(a=>a.mun))].forEach(mu=>{const LM=LR.filter(a=>a.mun===mu);
+   h+=`<tr style="background:#f1f4f9"><td colspan="4">&nbsp;&nbsp;<b>${esc(mu)}</b> · ${LM.length} áreas</td>${cel(sum(LM),0)}<td></td></tr>`;
+   LM.forEach(a=>{h+=`<tr><td></td><td>${esc(a.local)}</td><td>${esc(a.end)}</td><td>${a.geo?`<a href="https://www.google.com/maps?q=${encodeURIComponent(a.geo)}" target="_blank" rel="noopener" title="Abrir no Google Maps">${esc(a.geo)} 🗺</a>`:""}</td>${cel({rn:a.rn||0,rb:a.rb||0,hb:a.hb||0},0)}<td style="white-space:nowrap"><button class="sec" style="padding:1px 8px" onclick="editarArea('${a.id}')">Editar</button> <button class="sec" style="padding:1px 8px" onclick="apagarArea('${a.id}')">Apagar</button></td></tr>`})})});
+ $("aBody").innerHTML=h||`<tr><td colspan="9"><i>Nenhuma área cadastrada${AREAS.length?" com esse filtro":" ainda. Preencha o formulário acima e clique em Salvar área"}.</i></td></tr>`}
+const AMODELO=["Regional","Município","Nome/local","Endereço","Geolocalização","Roçada normal (m²)","Roçada de brita (m²)","Herbicida (m²)"];
+function areasModelo(){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([AMODELO]),"Áreas");XLSX.writeFile(wb,"modelo-areas.xlsx");toast("Modelo gerado (veja a pasta Downloads). Preencha e use Importar planilha.")}
+function areaHdr(h){const n=norm(h);
+ if(/^(regional|regiao|reg)$/.test(n))return "reg";if(/^(municipio|cidade)$/.test(n))return "mun";
+ if(/^(nome|local|nomelocal|nomedolocal|nomearea|area|ete|unidade)$/.test(n))return "local";
+ if(/^(endereco|logradouro)$/.test(n))return "end";
+ if(/^(geolocalizacao|geo|coordenadas|coordenada|latlong|latlon|localizacao)$/.test(n))return "geo";
+ if(/^(latitude|lat)$/.test(n))return "lat";if(/^(longitude|long|lon|lng)$/.test(n))return "lon";
+ if(/brita/.test(n))return "rb";if(/herbicida/.test(n))return "hb";if(/^rocada(normal)?m?2?$/.test(n))return "rn";return null}
+async function importAreas(file){
+ try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});let rows=null,hi=-1,map=null;
+  for(const sn of wb.SheetNames){const r=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+   for(let i=0;i<Math.min(r.length,15);i++){const m=(r[i]||[]).map(areaHdr);if(m.includes("reg")&&m.includes("mun")){rows=r;hi=i;map=m;break}}if(rows)break}
+  if(!rows){toast("Não achei as colunas 'Regional' e 'Município' na planilha. Use 'Baixar modelo' para ver o formato.",7000);return}
+  const key=a=>norm(a.reg)+"|"+norm(a.mun)+"|"+norm(a.local);const ex=new Map(AREAS.map(a=>[key(a),a]));
+  let novas=0,atual=0,ign=0;const num=v=>typeof v==="number"?v:numM(v),tx=v=>v==null?"":String(v).trim();
+  for(let i=hi+1;i<rows.length;i++){const r=rows[i];if(!r||r.every(c=>c==null||c===""))continue;const d={};
+   map.forEach((k,j)=>{if(k&&r[j]!=null&&r[j]!=="")d[k]=r[j]});
+   const reg=tx(d.reg),mun=tx(d.mun);if(!reg||!mun){ign++;continue}
+   const a={reg,mun,local:tx(d.local),end:tx(d.end),geo:tx(d.geo)||(d.lat!=null&&d.lon!=null?tx(d.lat)+", "+tx(d.lon):""),rn:num(d.rn),rb:num(d.rb),hb:num(d.hb)};
+   const o=ex.get(key(a));
+   if(o){Object.assign(o,{end:a.end||o.end,geo:a.geo||o.geo,rn:d.rn!=null?a.rn:o.rn,rb:d.rb!=null?a.rb:o.rb,hb:d.hb!=null?a.hb:o.hb});atual++}
+   else{a.id="a"+Date.now()+Math.random().toString(36).slice(2,8);AREAS.push(a);ex.set(key(a),a);novas++}}
+  await metaPut("areas",AREAS);renderAreas();
+  toast(`Importação de áreas: ${novas} novas · ${atual} atualizadas (já existiam com a mesma Regional, Município e Nome)`+(ign?` · ${ign} linhas ignoradas (sem Regional ou Município)`:""),9000)
+ }catch(e){toast("Não consegui ler a planilha: "+e.message,7000)}}
+function areasExcel(){if(!AREAS.length){toast("Nenhuma área cadastrada.");return}const L=areasFilt();
+ const wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(L.map(a=>({Regional:a.reg,Município:a.mun,"Nome/local":a.local,Endereço:a.end,Geolocalização:a.geo,"Roçada normal (m²)":a.rn||0,"Roçada de brita (m²)":a.rb||0,"Herbicida (m²)":a.hb||0,"Total (m²)":aTotal(a)}))),"Áreas");
+ const m={};L.forEach(a=>{const k=a.reg+"|"+a.mun;const x=m[k]||(m[k]={Regional:a.reg,Município:a.mun,Áreas:0,"Roçada normal (m²)":0,"Roçada de brita (m²)":0,"Herbicida (m²)":0});x.Áreas++;x["Roçada normal (m²)"]+=a.rn||0;x["Roçada de brita (m²)"]+=a.rb||0;x["Herbicida (m²)"]+=a.hb||0});
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(Object.values(m)),"Por município");
+ XLSX.writeFile(wb,"areas-"+new Date().toISOString().slice(0,10)+".xlsx");toast("Excel gerado (veja a pasta Downloads).")}
+function areasCopiar(){const L=areasFilt();if(!L.length){toast("Nada para copiar.");return}
+ copyText(["Regional\tMunicípio\tNome/local\tEndereço\tGeolocalização\tRoçada normal (m²)\tRoçada de brita (m²)\tHerbicida (m²)"].concat(L.map(a=>[a.reg,a.mun,a.local,a.end,a.geo,a.rn||0,a.rb||0,a.hb||0].join("\t"))).join("\n"),L.length+" áreas copiadas (cole no Excel).")}
+let CUR="lista";
+function showTab(n){CUR=n;if(n==="areas")refreshAreas();if(n==="users")loadUsers();[["lista","tabLista","tabBtnLista"],["graficos","tabGraficos","tabBtnPainel"],["hoje","tabHoje","tabBtnHoje"],["sem","tabSem","tabBtnSem"],["areas","tabAreas","tabBtnAreas"],["users","tabUsers","tabBtnUsers"]].forEach(([k,d,b])=>{$(d).style.display=n===k?"":"none";$(b).classList.toggle("on",n===k)});renderExtra()}
+function renderExtra(){if(CUR==="hoje")renderHoje();else if(CUR==="sem")renderSem();else if(CUR==="areas")renderAreas();else if(CUR==="users")renderUsers()}
+// abas arrastáveis: a ordem fica guardada neste navegador
+(function(){const bar=document.querySelector(".tabs"),KEY="ccTabOrder";
+ try{JSON.parse(localStorage.getItem(KEY)||"[]").forEach(id=>{const b=document.getElementById(id);if(b&&b.parentNode===bar)bar.appendChild(b)})}catch(_){}
+ let drag=null;
+ [...bar.children].forEach(b=>{b.draggable=true;b.title="Arraste para mudar a ordem das abas";
+  b.addEventListener("dragstart",e=>{drag=b;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",b.id);b.style.opacity=".5"});
+  b.addEventListener("dragend",()=>{b.style.opacity="";[...bar.children].forEach(x=>x.style.outline="")});
+  b.addEventListener("dragover",e=>{if(!drag||drag===b)return;e.preventDefault();b.style.outline="2px dashed #1a73e8"});
+  b.addEventListener("dragleave",()=>b.style.outline="");
+  b.addEventListener("drop",e=>{e.preventDefault();b.style.outline="";if(!drag||drag===b)return;const k=[...bar.children];if(k.indexOf(drag)<k.indexOf(b))b.after(drag);else b.before(drag);try{localStorage.setItem(KEY,JSON.stringify([...bar.children].map(x=>x.id)))}catch(_){}drag=null})});
+ const map={tabBtnLista:"lista",tabBtnPainel:"graficos",tabBtnHoje:"hoje",tabBtnSem:"sem",tabBtnAreas:"areas",tabBtnUsers:"users"};showTab(map[bar.children[0].id]||"lista");
+})();
+
+// ---------- Vencem hoje e amanhã ----------
+let HJK=null;
+function hojeList(all){const now=Date.now(),e=new Date(now);e.setDate(e.getDate()+1);e.setHours(23,59,59,999);const lim=e.getTime();
+ const by=$("hjBy").value;return FILT.filter(t=>!DONE.has(t._s)&&t.vencimento&&t.vencimento>=now&&t.vencimento<=lim&&(all||HJK===null||(t[by]||"(vazio)")===HJK)).sort((a,b)=>a.vencimento-b.vencimento)}
+function hjPick(k){HJK=HJK===k?null:k;renderHoje()}
+function diaTag(t){const h=new Date();h.setHours(23,59,59,999);return t.vencimento<=h.getTime()?"hoje":"amanhã"}
+function resumoHoje(L,by){const m={};L.forEach(t=>{const k=t[by]||"(vazio)";const g=m[k]||(m[k]={k,h:0,a:0});diaTag(t)==="hoje"?g.h++:g.a++});return Object.values(m).sort((a,b)=>(b.h+b.a)-(a.h+a.a))}
+function renderHoje(){const AL=hojeList(true),L=hojeList(),by=$("hjBy").value,R=resumoHoje(AL,by);if(HJK!==null&&!R.some(g=>g.k===HJK))HJK=null;
+ const h=L.filter(t=>diaTag(t)==="hoje").length;$("hjTot").textContent=`· ${AL.length} chamados no total`+(HJK!==null?` · mostrando só ${HJK}: ${L.length} (${h} hoje, ${L.length-h} amanhã)`:` (${h} hoje, ${L.length-h} amanhã)`);
+ $("hjResumo").innerHTML=R.length?`<table style="width:auto"><thead><tr><th>${esc($("hjBy").selectedOptions[0].text)}</th><th>Hoje</th><th>Amanhã</th><th>Total</th></tr></thead><tbody>`+R.map(g=>`<tr data-k="${esc(g.k)}" style="cursor:pointer;${HJK===g.k?"background:#d2e3fc":""}" title="Clique para ver só estes chamados abaixo"><td><b>${esc(g.k)}</b></td><td>${g.h}</td><td>${g.a}</td><td><b>${g.h+g.a}</b></td></tr>`).join("")+`</tbody></table>`:"<i>Nenhum chamado vence hoje ou amanhã com esses filtros.</i>";
+ $("hjHead").innerHTML="<tr><th>Ticket</th><th>Quando</th><th>Vencimento</th><th>Região</th><th>Município</th><th>Grupo</th><th>Status</th><th>Atribuído a</th></tr>";
+ $("hjBody").innerHTML=L.slice(0,500).map(t=>`<tr data-t="${esc(t.ticket)}"><td><b>${esc(t.ticket)}</b></td><td>${diaTag(t)}</td><td>${fd(t.vencimento)}</td><td>${esc(t.regiao)}</td><td>${esc(t.municipio)}</td><td>${esc(t.grupo)}</td><td>${esc(t.status)}</td><td>${esc(t.atribuido)}</td></tr>`).join("");
+ $("hjNote").textContent=L.length>500?`Mostrando 500 de ${L.length}. "Copiar tickets" copia todos.`:""}
+function copiarHoje(w){const L=hojeList();if(!L.length){toast("Nada para copiar.");return}
+ if(w==="tickets")copyText(L.map(t=>t.ticket).join("\n"),`${L.length} tickets copiados.`);
+ else{const by=$("hjBy").value;copyText("Vencem hoje e amanhã ("+hojeList(true).length+")\n"+resumoHoje(hojeList(true),by).map(g=>`${g.k}: ${g.h+g.a} (hoje ${g.h}, amanhã ${g.a})`).join("\n"),"Resumo copiado.")}}
+document.addEventListener("click",e=>{const g=e.target.closest("#hjResumo tr[data-k]");if(g){hjPick(g.dataset.k);return}const r=e.target.closest("#hjBody tr[data-t]");if(r&&!e.altKey&&!String(getSelection()))openDetail&&openDetail(r.dataset.t)});
+
+// ---------- Semanas ----------
+function openImps(){return IMPORTS.map((i,ix)=>({...i,ix})).filter(i=>(i.fonte||(i.tipo==="Em aberto"?"aberto":""))==="aberto")}
+let BL=[];function copyBL(i){copyText(BL[i].join("\n"),BL[i].length+" tickets copiados.")}
+function renderSem(){const A=openImps();const sel=$("smSel"),cur=sel.value;
+ sel.innerHTML=A.slice().reverse().map(i=>`<option value="${i.data}">${fd(i.data)} — ${esc(i.arquivo)}</option>`).join("");if(cur&&A.some(i=>String(i.data)===cur))sel.value=cur;
+ if(!A.length){$("smBody").innerHTML="<i>Nenhuma importação da lista Em aberto ainda.</i>";return}
+ const imp=A.find(i=>String(i.data)===sel.value)||A[A.length-1],pos=A.indexOf(imp),prev=pos>0?A[pos-1]:null,d=imp.data;
+ const nov=T.filter(t=>t.primeiraVez===d&&(t.fonte||"aberto")==="aberto"),sai=T.filter(t=>t.saiuEm===d);
+ const mud=T.filter(t=>(t.hist||[]).some(h=>h.em===d&&h.campo!=="planilha"));
+ const ven=prev?T.filter(t=>t.ativo&&!CLOSED(t.status)&&t.vencimento&&t.vencimento>prev.data&&t.vencimento<=d):[];
+ const par=prev?T.filter(t=>t.ativo&&!CLOSED(t.status)&&t.vencimento&&t.vencimento<d&&t.primeiraVez<prev.data&&!(t.hist||[]).some(h=>h.em>=prev.data)):[];
+ const dl=(a,b)=>b==null||a==null?"":(a-b>0?" (+"+(a-b)+")":a-b<0?" ("+(a-b)+")":" (=)");
+ const kp=(l,n,c)=>`<div class="card" style="border-left-color:${c};cursor:default"><div class="n" style="color:${c}">${n.toLocaleString("pt-BR")}</div><div class="l">${l}</div></div>`;
+ let h=`<div class="cards" style="margin-bottom:10px">${kp("Chamados na planilha"+dl(imp.total,prev&&prev.total),imp.total,"#12355b")}${kp("Novos",imp.novos,"#188038")}${kp("Saíram da planilha",imp.sairam,"#9aa0a6")}${kp("Com mudança",imp.alterados,"#1a73e8")}${kp("Voltaram",imp.voltaram||0,"#8e24aa")}${imp.vencidos!=null?kp("Vencidos na hora"+dl(imp.vencidos,prev&&prev.vencidos),imp.vencidos,"#d93025"):""}</div>`;
+ h+=`<div style="font-size:12px;color:var(--mut);margin-bottom:8px">${prev?`Comparando com a importação de ${fd(prev.data)}.`:"Esta é a primeira importação da lista Em aberto: não há anterior para comparar."}</div>`;
+ BL=[];const blk=(tit,L,cols)=>`<details style="margin-bottom:6px" ${L.length&&L.length<=30?"open":""}><summary><b>${tit}</b> · ${L.length.toLocaleString("pt-BR")}${L.length?` <button class="sec" style="padding:1px 8px;font-size:11px" onclick="copyBL(${BL.push(L.map(t=>t.ticket))-1})">copiar tickets</button>`:""}</summary>${L.length?`<div class="tablebox" style="max-height:260px;overflow:auto"><table><thead><tr><th>Ticket</th>${cols.map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>`+L.slice(0,200).map(t=>`<tr data-t="${esc(t.ticket)}"><td><b>${esc(t.ticket)}</b></td>${cols.map(c=>`<td>${c[1](t)}</td>`).join("")}</tr>`).join("")+`</tbody></table></div>${L.length>200?`<div style="font-size:11px;color:var(--mut)">Mostrando 200 de ${L.length}.</div>`:""}`:"<i>Nenhum.</i>"}</details>`;
+ const base=[["Vencimento",t=>fd(t.vencimento)],["Município",t=>esc(t.municipio)],["Grupo",t=>esc(t.grupo)],["Status",t=>esc(t.status)]];
+ const chg=t=>(t.hist||[]).filter(x=>x.em===d&&x.campo!=="planilha").map(x=>`${esc(LBL[x.campo]||x.campo)}: ${esc(DATE_FIELDS.has(x.campo)?fd(x.de):x.de)||"(vazio)"} → ${esc(DATE_FIELDS.has(x.campo)?fd(x.para):x.para)||"(vazio)"}`).join("; ");
+ h+=blk("Chamados novos",nov,base)+blk("Saíram da planilha",sai,base)+blk("Com mudança",mud,[["O que mudou",chg],["Município",t=>esc(t.municipio)]]);
+ if(prev)h+=blk("Venceram desde a importação anterior (ainda abertos)",ven,base)+blk("Vencidos parados (sem nenhuma mudança desde a importação anterior)",par,base);
+ h+=`<h4 style="margin:12px 0 4px">Histórico de importações (lista Em aberto)</h4><div class="tablebox"><table><thead><tr><th>Data</th><th>Arquivo</th><th>Total</th><th>Novos</th><th>Saíram</th><th>Mudaram</th><th>Vencidos</th></tr></thead><tbody>`+A.slice().reverse().map(i=>`<tr><td>${fd(i.data)}</td><td>${esc(i.arquivo)}</td><td>${i.total}</td><td>${i.novos}</td><td>${i.sairam}</td><td>${i.alterados}</td><td>${i.vencidos==null?"—":i.vencidos}</td></tr>`).join("")+`</tbody></table></div>`;
+ $("smBody").innerHTML=h}
+document.addEventListener("click",e=>{const r=e.target.closest("#smBody tr[data-t]");if(r&&!String(getSelection()))openDetail&&openDetail(r.dataset.t)});
+
+// ---------- Relatório ----------
+function relDados(){const now=Date.now(),A=T.filter(t=>t.ativo).map(t=>(t._s=sit(t,now),t)).filter(t=>!DONE.has(t._s));
+ const g=(f)=>{const m={};A.forEach(t=>{const k=t[f]||"(vazio)";const x=m[k]||(m[k]={k,ab:0,v:0,h:0});x.ab++;if(t._s==="vencido")x.v++;else if(t._s==="hoje"||t._s==="48h")x.h++});return Object.values(m).sort((a,b)=>b.v-a.v||b.ab-a.ab)};
+ const c=k=>A.filter(t=>t._s===k).length;
+ return {now,A,reg:g("regiao"),grp:g("grupo"),mun:g("municipio"),c,venc:A.filter(t=>t._s==="vencido").sort((a,b)=>a.vencimento-b.vencimento)}}
+function mudancas(d){const fv=(k,v)=>v==null||v===""?"(vazio)":DATE_FIELDS.has(k)?fd(v):v;const out=[];
+ T.forEach(t=>{const H=(t.hist||[]).filter(h=>h.em===d&&h.campo!=="planilha");if(H.length)out.push({t,ch:H.map(h=>({campo:LBL[h.campo]||h.campo,de:fv(h.campo,h.de),para:fv(h.campo,h.para)}))})});
+ return out.sort((a,b)=>String(a.t.ticket).localeCompare(String(b.t.ticket)))}
+function gerarRel(){const D=relDados(),ops=openImps(),last=ops[ops.length-1],prev=ops.length>1?ops[ops.length-2]:null;
+ const n=x=>x.toLocaleString("pt-BR"),L=[];
+ L.push(`RELATÓRIO DE CHAMADOS — ${fd(D.now)}`);if(last)L.push(`Planilha: ${last.arquivo} (importada ${fd(last.data)})`);
+ L.push("",`Em aberto: ${n(D.A.length)}`,`Vencidos: ${n(D.c("vencido"))}`,`Vencem hoje: ${n(D.c("hoje"))}`,`Vencem em 48h: ${n(D.c("48h"))}`,`Vencem em 7 dias: ${n(D.c("7d"))}`);
+ if(last&&prev){const dl=(a,b)=>a-b>0?`+${a-b}`:`${a-b}`;L.push("",`Desde a importação anterior (${fd(prev.data)}):`,`  Novos: ${n(last.novos)} · Saíram: ${n(last.sairam)} · Com mudança: ${n(last.alterados)}`,`  Total na planilha: ${n(prev.total)} → ${n(last.total)} (${dl(last.total,prev.total)})`);if(last.vencidos!=null&&prev.vencidos!=null)L.push(`  Vencidos: ${n(prev.vencidos)} → ${n(last.vencidos)} (${dl(last.vencidos,prev.vencidos)})`)}
+ const lin=(a,k)=>a.filter(x=>x.v>0).slice(0,k).map((x,i)=>`  ${i+1}. ${x.k}: ${n(x.v)} vencidos (de ${n(x.ab)} abertos)`);
+ L.push("","Vencidos por região:",...lin(D.reg,99),"","Top 5 grupos com mais vencidos:",...lin(D.grp,5),"","Top 10 municípios com mais vencidos:",...lin(D.mun,10));
+ if(last){const M=mudancas(last.data),cnt={};M.forEach(m=>m.ch.forEach(c=>cnt[c.campo]=(cnt[c.campo]||0)+1));
+  L.push("",`CHAMADOS COM MUDANÇA NA ÚLTIMA IMPORTAÇÃO (${fd(last.data)}): ${n(M.length)}`);
+  if(M.length){L.push("Tipos de mudança: "+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${n(v)}`).join(" · "),"");
+   M.forEach(m=>{L.push(`${m.t.ticket}${m.t.municipio?" ("+m.t.municipio+")":""}`);m.ch.forEach(c=>L.push(`   ${c.campo}: ${c.de} → ${c.para}`))})}
+  else L.push("Nenhum chamado mudou.")}
+ $("relTxt").value=L.join("\n")}
+function relExcel(){if(!T.length){toast("Sem dados.");return}const D=relDados();
+ const wb=XLSX.utils.book_new(),sh=(nm,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),nm);
+ sh("Resumo",[["Em aberto",D.A.length],["Vencidos",D.c("vencido")],["Vencem hoje",D.c("hoje")],["Vencem em 48h",D.c("48h")],["Vencem em 7 dias",D.c("7d")]].map(([a,b])=>({Indicador:a,Quantidade:b})));
+ const gr=a=>a.map(x=>({Nome:x.k,"Em aberto":x.ab,Vencidos:x.v,"Vencem hoje/48h":x.h}));
+ sh("Regiões",gr(D.reg));sh("Grupos",gr(D.grp));sh("Municípios",gr(D.mun));
+ {const ops=openImps(),last=ops[ops.length-1];if(last){const rows=[];mudancas(last.data).forEach(m=>m.ch.forEach(c=>rows.push({Ticket:m.t.ticket,Município:m.t.municipio,Grupo:m.t.grupo,Campo:c.campo,"Valor anterior":c.de,"Valor novo":c.para})));sh("Mudanças",rows.length?rows:[{Ticket:"Nenhuma mudança"}])}}
+ sh("Vencidos",D.venc.map(t=>({Ticket:t.ticket,Vencimento:fd(t.vencimento),Região:t.regiao,Município:t.municipio,Grupo:t.grupo,Status:t.status,"Atribuído a":t.atribuido})));
+ XLSX.writeFile(wb,"relatorio-chamados-"+new Date().toISOString().slice(0,10)+".xlsx");toast("Excel gerado (veja a pasta Downloads).")}
+// ---------- Copiar ----------
+const COPYCOLS=[["ticket","Ticket"],["_s","Situação"],["vencimento","Vencimento"],["status","Status"],["motivoPend","Pendência"],["regiao","Região"],["municipio","Município"],["local","Local"],["categoria","Categoria"],["grupo","Grupo de Atribuição"],["abertura","Abertura"],["atribuido","Atribuído a"]];
+const cellTxt=(t,k)=>k==="_s"?SIT[t._s][0]:(k==="vencimento"?fd(t.vencimento):k==="abertura"?fdd(t.abertura):String(t[k]??""));
+$("fCopiar").innerHTML=COPYCOLS.map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
+async function copyText(txt,msg){try{await navigator.clipboard.writeText(txt)}catch(_){const a=document.createElement("textarea");a.value=txt;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()}toast(msg)}
+function copiarColuna(){const k=$("fCopiar").value,v=FILT.map(t=>cellTxt(t,k).replace(/\s+/g," ").trim());copyText(v.join("\n"),`${v.length} valores de "${COPYCOLS.find(c=>c[0]===k)[1]}" copiados (todas as linhas filtradas).`)}
+// arrastar numa coluna seleciona só aquela coluna; Alt+clique copia só a célula
+const selStyle=document.createElement("style");document.head.appendChild(selStyle);
+$("tbody").addEventListener("mousedown",e=>{const td=e.target.closest("td");if(!td||td.dataset.star)return;
+ if(e.altKey){e.preventDefault();const tr=td.closest("tr"),t=T.find(x=>x.ticket===tr.dataset.t),i=[...tr.children].indexOf(td),k=TCOLS[i][0];copyText(k==="timer"||k==="dias"||k==="horasUteis"?td.textContent.trim():cellTxt(t,k),`Copiado: ${td.textContent.trim().slice(0,60)}`);return}
+ const n=[...td.parentNode.children].indexOf(td)+1;selStyle.textContent=`#tbody td:not(:nth-child(${n})){user-select:none}`});
+$("watch").onclick=e=>{const c=e.target.closest(".wcard");if(c)openDetail(c.dataset.t)};
+const dz=$("drop");["dragover","dragenter"].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("over")}));
+document.addEventListener("dragleave",()=>dz.classList.remove("over"));
+document.addEventListener("drop",e=>{e.preventDefault();dz.classList.remove("over");importMany([...e.dataTransfer.files])});
+// several files in a row: the finished lists first, then EM ABERTO, so "saiu da planilha" is only applied to tickets that really vanished
+async function importMany(files){if(!needAdm())return;files=files.filter(f=>/\.xls[xm]?$/i.test(f.name));const rank=f=>/encerr|cancel|rejeit/i.test(f.name)?0:1;files.sort((a,b)=>rank(a)-rank(b));
+ for(const f of files){try{await importFile(f)}catch(err){toast("Erro ao importar "+f.name+": "+err.message,9000);return}}}
+
+// ---------- Perfis (login real pela nuvem): Administrador (tudo) e Analista (vê tudo, altera só Áreas) ----------
+// A regra é aplicada no servidor (Supabase RLS): mesmo mexendo nas ferramentas do navegador, o analista não consegue gravar fora de Áreas.
+let USERS=[],ME=null,lgM="login",RECOV=false;
+const PERFIL={admin:"Administrador",analista:"Analista",pendente:"Aguardando liberação",bloqueado:"Bloqueado"};
+const isAdm=()=>!!ME&&ME.perfil==="admin";
+function needAdm(){if(isAdm())return true;toast("Perfil Analista: só é possível alterar a aba Áreas.");return false}
+const errMsg=e=>{const m=String((e&&e.message)||e||"");
+ if(/invalid login/i.test(m))return "E-mail ou senha incorretos.";if(/already registered|already been registered|user_already_exists/i.test(m))return "Esse e-mail já tem cadastro.";
+ if(/password.*(at least|6)/i.test(m))return "A senha precisa ter pelo menos 6 caracteres.";if(/rate limit|too many/i.test(m))return "Muitas tentativas. Aguarde alguns minutos.";
+ if(/failed to fetch|network/i.test(m))return "Sem conexão com a internet.";return m};
+function lgMode(m,msg){lgM=m;const s=m==="signup",f=m==="forgot",w=m==="wait";
+ $("lgNomeW").style.display=$("lgP2W").style.display=s?"":"none";$("lgPassW").style.display=f||w?"none":"";$("lgUser").parentNode.style.display=w?"none":"";
+ $("lgBtn").style.display=w?"none":"";$("lgAlt").parentNode.style.display=w?"none":"flex";$("lgSair").style.display=w?"":"none";
+ $("lgSub").textContent=msg||(s?"Crie sua conta. O administrador precisa liberar seu acesso (o primeiro cadastro vira administrador).":f?"Informe seu e-mail para receber o link de nova senha.":"Entre com seu e-mail e senha.");
+ $("lgBtn").textContent=s?"Criar conta":f?"Enviar link":"Entrar";$("lgAlt").textContent=m==="login"?"Criar conta":"Já tenho conta";$("lgForgot").style.display=m==="login"?"":"none";
+ $("lgErr").style.color="#c5221f";$("lgErr").textContent="";["lgNome","lgUser","lgPass","lgPass2"].forEach(i=>$(i).value="");$("login").style.display="flex";if(!w)setTimeout(()=>$(s?"lgNome":"lgUser").focus(),50)}
+async function entrarSessao(user){
+ $("lgErr").textContent="";
+ const p=await sb.from("profiles").select("id,email,nome,perfil").eq("id",user.id).maybeSingle();
+ if(p.error||!p.data){await sb.auth.signOut();lgMode("login");$("lgErr").textContent="Não consegui ler seu perfil: "+errMsg(p.error||"perfil não encontrado");return}
+ const u=p.data;
+ if(u.perfil!=="admin"&&u.perfil!=="analista"){ME=null;lgMode("wait",u.perfil==="bloqueado"?"Seu acesso está bloqueado. Fale com o administrador.":"Conta criada. Aguarde o administrador liberar seu acesso e entre de novo.");return}
+ ME={id:u.id,email:u.email,nome:u.nome,perfil:u.perfil};
+ document.body.classList.toggle("an",u.perfil!=="admin");
+ lgMode("wait","Sincronizando dados com a nuvem...");
+ try{
+  await syncCloud();
+  if(isAdm()&&!(await metaGet("epoch"))){ // nuvem vazia: oferece enviar o que já existe neste computador
+   const loc=await getAll("tickets");
+   if(loc.length&&confirm(`A nuvem ainda está vazia e há ${loc.length} chamados guardados neste computador.\nEnviar tudo para a nuvem agora?`)){
+    prog("Enviando para a nuvem...");await uploadTudo(loc,await getAll("imports"),(await metaGet("regioes"))||{},(await metaGet("areas"))||[])}}
+ }catch(e){toast("Falha ao sincronizar: "+errMsg(e),9000)}
+ await load();
+ $("login").style.display="none";$("meBox").style.display="flex";$("meInfo").textContent=`👤 ${ME.nome} · ${PERFIL[ME.perfil]}`;
+ const first=[...document.querySelector(".tabs").children].find(b=>b.offsetParent);if(first)first.click();
+ if(isAdm())loadUsers()}
+async function sair(){await sb.auth.signOut();try{await idbClear(["tickets","imports","meta"])}catch(_){}ME=null;location.reload()}
+async function authInit(){
+ const {data}=await sb.auth.getSession();
+ if(data.session)await entrarSessao(data.session.user);else lgMode("login")}
+sb.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY"){RECOV=true;setTimeout(async()=>{const n=prompt("Digite sua nova senha (mínimo 6 caracteres):");if(n&&n.length>=6){const r=await sb.auth.updateUser({password:n});toast(r.error?errMsg(r.error):"Senha alterada.")}else toast("Senha não alterada.")},400)}});
+$("lgBtn").onclick=async()=>{const err=m=>{$("lgErr").textContent=m};
+ const email=$("lgUser").value.trim().toLowerCase(),pw=$("lgPass").value;if(!email)return err("Informe o e-mail.");
+ $("lgBtn").disabled=true;
+ try{
+  if(lgM==="forgot"){const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0]});if(r.error)return err(errMsg(r.error));lgMode("login");$("lgErr").style.color="#188038";$("lgErr").textContent="Se o e-mail estiver cadastrado, o link foi enviado.";return}
+  if(!pw)return err("Informe a senha.");
+  if(lgM==="signup"){const nome=$("lgNome").value.trim();if(!nome)return err("Informe seu nome.");if(pw.length<6)return err("A senha precisa ter pelo menos 6 caracteres.");if(pw!==$("lgPass2").value)return err("As senhas não conferem.");
+   const r=await sb.auth.signUp({email,password:pw,options:{data:{nome}}});if(r.error)return err(errMsg(r.error));
+   if(r.data.session)return entrarSessao(r.data.user);return err("Conta criada. Confirme pelo e-mail e entre.")}
+  const r=await sb.auth.signInWithPassword({email,password:pw});if(r.error)return err(errMsg(r.error));
+  await entrarSessao(r.data.user)}
+ finally{$("lgBtn").disabled=false}};
+$("lgAlt").onclick=e=>{e.preventDefault();lgMode(lgM==="login"?"signup":"login")};
+$("lgForgot").onclick=e=>{e.preventDefault();lgMode("forgot")};
+$("login").addEventListener("keydown",e=>{if(e.key==="Enter")$("lgBtn").click()});
+async function trocarSenha(){if(!ME)return;const n=prompt("Nova senha (mínimo 6 caracteres):");if(!n||n.length<6)return toast("Senha não alterada.");const r=await sb.auth.updateUser({password:n});toast(r.error?errMsg(r.error):"Senha alterada.")}
+async function loadUsers(){if(!isAdm())return;const r=await sb.from("profiles").select("*").order("criado");if(r.error)return toast("Não consegui listar usuários: "+errMsg(r.error));USERS=r.data;renderUsers()}
+function renderUsers(){if(!isAdm())return;
+ $("usBody").innerHTML=USERS.map(u=>{const eu=u.id===ME.id;return `<tr><td>${esc(u.nome)}${eu?" (você)":""}</td><td>${esc(u.email)}</td><td><select ${eu?"disabled":""} onchange="usPerfil('${u.id}',this.value)">${Object.entries(PERFIL).map(([k,v])=>`<option value="${k}"${u.perfil===k?" selected":""}>${v}</option>`).join("")}</select></td><td>${eu?"":`<button class="sec" onclick="usSenha('${u.id}')">Enviar link de nova senha</button>`}</td></tr>`}).join("")}
+async function usAdd(){if(!needAdm())return;const nome=$("usNome").value.trim(),email=$("usUser").value.trim().toLowerCase(),pw=$("usPass").value,perfil=$("usPerfil").value;
+ if(!nome||!email||pw.length<6)return toast("Preencha nome, e-mail e senha provisória (mínimo 6 caracteres).");
+ // cliente temporário: não troca a sessão do administrador
+ const tmp=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const r=await tmp.auth.signUp({email,password:pw,options:{data:{nome}}});if(r.error)return toast(errMsg(r.error),7000);
+ if(!r.data.user||(r.data.user.identities&&!r.data.user.identities.length))return toast("Esse e-mail já tem cadastro.",6000);
+ const u=await sb.from("profiles").update({perfil,nome}).eq("id",r.data.user.id).select();if(u.error||!u.data.length)return toast("Conta criada, mas não consegui definir o perfil. Ajuste na lista.",7000),loadUsers();
+ ["usNome","usUser","usPass"].forEach(i=>$(i).value="");await loadUsers();toast("Usuário criado. Passe o e-mail e a senha provisória para a pessoa (ela pode trocar depois em \"Trocar senha\").",8000)}
+async function usPerfil(id,p){if(!needAdm())return;const u=USERS.find(x=>x.id===id);if(!u||u.id===ME.id)return renderUsers();
+ const r=await sb.from("profiles").update({perfil:p}).eq("id",id).select();if(r.error||!r.data.length){toast("Não consegui alterar o perfil.");return loadUsers()}
+ u.perfil=p;renderUsers();toast("Perfil alterado.")}
+async function usSenha(id){if(!needAdm())return;const u=USERS.find(x=>x.id===id);if(!u)return;if(!confirm(`Enviar para ${u.email} um e-mail com link para criar nova senha?`))return;
+ const r=await sb.auth.resetPasswordForEmail(u.email,{redirectTo:location.href.split("#")[0]});toast(r.error?errMsg(r.error):"Link enviado por e-mail.",6000)}
+// atualização automática: ao voltar para a aba, se passaram mais de 3 minutos
+document.addEventListener("visibilitychange",async()=>{if(document.visibilityState==="visible"&&ME&&Date.now()-LASTSYNC>180000){try{const n=await syncCloud();if(n)await load()}catch(_){}}});
+
+openDB().then(authInit).catch(e=>toast("Erro ao iniciar: "+(e.message||e),9000));
+
+</script>
+</body>
+</html>
