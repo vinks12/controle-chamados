@@ -90,7 +90,7 @@ body.an #dNota{pointer-events:none;background:#f1f3f4}
   <h1>Controle de Chamados</h1>
   <span class="info" id="hdrInfo">Sem dados</span>
   <span class="info timer" id="clock"></span>
-  <span id="meBox"><span class="info" id="meInfo"></span><button class="sec" onclick="syncNow()">Sincronizar</button><button class="sec" onclick="trocarSenha()">Trocar senha</button><button class="sec" onclick="sair()">Sair</button></span>
+  <span id="meBox"><span class="info" id="meInfo"></span><button class="sec" onclick="syncNow()">Sincronizar</button><button class="sec adm" onclick="enviarNuvem()" title="Envia os chamados deste dispositivo para a nuvem">Enviar à nuvem</button><button class="sec" onclick="trocarSenha()">Trocar senha</button><button class="sec" onclick="sair()">Sair</button></span>
   <button class="adm" onclick="document.getElementById('fileIn').click()">Importar planilhas da semana</button>
   <button class="sec" onclick="showImports()">Histórico de importações</button>
   <button class="sec" onclick="exportView()">Exportar filtro (Excel)</button>
@@ -313,6 +313,11 @@ async function syncCloud(){
   LASTSYNC=Date.now()}
  finally{SYNCING=false}
  return got}
+async function enviarNuvem(){try{needAdm();
+ const loc=await getAll("tickets"),c=ck(await sb.from("tickets").select("ticket",{count:"exact",head:true})).count||0;
+ if(!loc.length){alert(`Este dispositivo não tem chamados guardados.\nNa nuvem há ${c}.\nUse este botão no computador que tem os dados.`);return}
+ if(!confirm(`Este dispositivo tem ${loc.length} chamados. Na nuvem há ${c}.\nEnviar os ${loc.length} para a nuvem? A nuvem passa a ter exatamente o que está aqui (o que não estiver aqui é removido da nuvem).`))return;
+ await uploadTudo(loc,await getAll("imports"),(await metaGet("regioes"))||{},(await metaGet("areas"))||[]);toast(`Enviado: ${loc.length} chamados na nuvem.`,5000)}catch(e){toast("Falha ao enviar: "+errMsg(e),9000)}}
 async function syncNow(){try{toast("Sincronizando...",60000);const n=await syncCloud();await load();toast(n?`Sincronizado: ${n} chamados novos/alterados.`:"Tudo atualizado.",3000)}catch(e){toast("Falha ao sincronizar: "+(e.message||e),8000)}}
 // envia tudo o que está neste computador para a nuvem (primeira carga / restauração de backup)
 async function uploadTudo(tk,im,rg,ar){
@@ -796,7 +801,8 @@ async function entrarSessao(user){
  document.body.classList.toggle("an",u.perfil!=="admin");
  lgMode("wait","Sincronizando dados com a nuvem...");
  try{
-  await syncCloud();
+  const nb=await syncCloud();const nl=(await getAll("tickets")).length;
+  if(!nl)toast("A nuvem está vazia (0 chamados). No computador que tem os dados, entre como administrador e clique em 'Enviar à nuvem'.",12000);else if(nb)toast(`Baixados da nuvem: ${nb} chamados.`,4000);
   if(isAdm()&&!(await metaGet("epoch"))){ // nuvem vazia: oferece enviar o que já existe neste computador
    const loc=await getAll("tickets");
    if(loc.length&&confirm(`A nuvem ainda está vazia e há ${loc.length} chamados guardados neste computador.\nEnviar tudo para a nuvem agora?`)){
